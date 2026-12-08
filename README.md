@@ -21,9 +21,6 @@ yarn nest part.dxf --bin 2000,4000 --preset laser
 
 ## Development
 
-Until `@linkiez/dxf-renew` 10 is published, `package.json` resolves it from a sibling checkout:
-clone `DXF-Renewed` next to this folder and run `yarn build` there first.
-
 ```bash
 yarn install
 yarn build && yarn dist
@@ -39,12 +36,8 @@ only new ones. Delete an entry's baseline once the corresponding debt is paid.
 
 ## Before the first release
 
-1. Publish `@linkiez/dxf-renew` 10.
-2. Remove `resolutions` from `package.json`, run `yarn install` and commit `yarn.lock`.
-3. Configure npm publishing for this repository and restore the `push` trigger in
-   `.github/workflows/release.yml`.
-
-CI jobs that run `yarn install --immutable` fail until step 2 is done.
+Configure npm publishing for this package and add the `push` trigger back to
+`.github/workflows/release.yml`.
 
 ## Documentation
 

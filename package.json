@@ -111,8 +111,5 @@
     "commitizen": {
       "path": "cz-conventional-changelog"
     }
-  },
-  "resolutions": {
-    "@linkiez/dxf-renew": "portal:../DXF-Renewed"
   }
 }

@@ -874,17 +874,18 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@linkiez/dxf-renew@portal:../DXF-Renewed::locator=%40linkiez%2Fdxf-nesting%40workspace%3A.":
-  version: 0.0.0-use.local
-  resolution: "@linkiez/dxf-renew@portal:../DXF-Renewed::locator=%40linkiez%2Fdxf-nesting%40workspace%3A."
+"@linkiez/dxf-renew@npm:^10.0.0":
+  version: 10.0.0
+  resolution: "@linkiez/dxf-renew@npm:10.0.0"
   dependencies:
     commander: "npm:^15.0.0"
     lodash: "npm:^4.18.1"
     vecks: "npm:^3.9.2"
   bin:
     dxf-to-svg: lib/cli.js
+  checksum: 10c0/b61ab2ecf3b5f2416fe2707a983ed0ec18beddc8dd95d98fe1c91ab27ea33f4fa974c82567b5b1752ea2f660be28f462a2519e257d72a4827ad56081cd793722
   languageName: node
-  linkType: soft
+  linkType: hard
 
 "@npmcli/agent@npm:^4.0.0":
   version: 4.0.0
