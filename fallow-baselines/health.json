@@ -1,0 +1,280 @@
+{
+  "kind": "health",
+  "finding_counts": {
+    "build.mjs": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/cli-nest.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 2
+      }
+    },
+    "src/nest/clipper-core.cjs": {
+      "complexity_critical": {
+        "count": 19
+      },
+      "complexity_high": {
+        "count": 9
+      },
+      "complexity_moderate": {
+        "count": 9
+      },
+      "crap_critical": {
+        "count": 19
+      },
+      "crap_high": {
+        "count": 11
+      },
+      "crap_moderate": {
+        "count": 21
+      }
+    },
+    "src/nest/extractParts.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/nest/geometryutil-core.js": {
+      "complexity_critical": {
+        "count": 8
+      },
+      "complexity_high": {
+        "count": 4
+      },
+      "complexity_moderate": {
+        "count": 2
+      },
+      "crap_critical": {
+        "count": 8
+      },
+      "crap_high": {
+        "count": 4
+      },
+      "crap_moderate": {
+        "count": 3
+      }
+    },
+    "src/nest/nestCore.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/nest/placementworker-core.js": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/nest/svgnest-core.js": {
+      "complexity_critical": {
+        "count": 2
+      },
+      "complexity_moderate": {
+        "count": 3
+      },
+      "crap_critical": {
+        "count": 2
+      },
+      "crap_moderate": {
+        "count": 4
+      }
+    },
+    "src/nest/svgparser-core.js": {
+      "complexity_critical": {
+        "count": 4
+      },
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 4
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/nesting/applyNesting.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/nesting/config.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/nesting/cutPath/geometry.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/nesting/cutPath/plan.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/nesting/cutPath/sequence.ts": {
+      "complexity_moderate": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/nesting/cutPath/validate.ts": {
+      "complexity_high": {
+        "count": 2
+      },
+      "complexity_moderate": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 2
+      }
+    },
+    "src/nesting/post/linearize.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/nesting/post/processors/edge-connect.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/nesting/post/processors/generic-laser.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/nesting/post/processors/generic-plasma.ts": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "src/nesting/post/validate.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/nesting/pro/partPrep/index.ts": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/nesting/shapeExtractor.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "src/nesting/toNestedDxf.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "src/nesting/trueShape/bounds.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "src/nesting/trueShape/index.ts": {
+      "complexity_critical": {
+        "count": 2
+      },
+      "crap_critical": {
+        "count": 2
+      }
+    },
+    "src/nesting/trueShape/search.ts": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "test/integration/nesting/trueShapePipeline.test.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "tools/browser_test_server.js": {
+      "crap_moderate": {
+        "count": 3
+      }
+    }
+  },
+  "runtime_coverage_findings": [],
+  "target_keys": [
+    "src/nest/svgnest-loader.ts:dead code",
+    "src/nesting/cutPath/plan.ts:complexity",
+    "src/nesting/review/controller.ts:high impact",
+    "src/nesting/edit/recomputeEdited.ts:high impact",
+    "src/nesting/review/renderSvg.ts:high impact",
+    "src/nesting/trueShape/bounds.ts:high impact",
+    "src/nesting/edit/createEditState.ts:high impact",
+    "src/nesting/review/pick.ts:high impact",
+    "src/nesting/cost/calculateCostReport.ts:high impact",
+    "test/unit/nesting/post/dialects/talviStructure.ts:high impact",
+    "src/nesting/edit/compareLayouts.ts:high impact",
+    "src/nesting/post/cutcharts/findCutChartEntry.ts:high impact",
+    "src/nesting/post/validate.ts:complexity",
+    "src/nesting/risk/messages.ts:high impact",
+    "src/nesting/risk/riskContext.ts:high impact",
+    "src/nesting/risk/validateRiskProfile.ts:high impact",
+    "src/nesting/cost/messages.ts:high impact",
+    "src/nesting/risk/freedMoments.ts:high impact",
+    "src/nesting/post/machine/validateMachineConfiguration.ts:high impact",
+    "src/nesting/edit/messages.ts:high impact",
+    "src/nesting/post/dialects/talvi/talviSelector.ts:high impact",
+    "src/nest/clipper-core.cjs:complexity",
+    "src/nesting/post/machine/messages.ts:high impact",
+    "src/nesting/cost/validateCostModel.ts:high impact",
+    "src/nesting/trueShape/index.ts:complexity",
+    "src/nesting/cost/componentNeeds.ts:high impact",
+    "src/nesting/cutPath/validate.ts:high impact",
+    "src/nesting/post/processors/generic-laser.ts:complexity",
+    "src/nesting/linking/linkActions.ts:high impact",
+    "src/nesting/pro/partPrep/classify.ts:high impact",
+    "src/nesting/linking/neighbourIndex.ts:high impact",
+    "src/nesting/trueShape/search.ts:complexity",
+    "src/nesting/post/recipes/readFlatXml.ts:high impact",
+    "src/nest/nestCore.ts:complexity",
+    "src/nest/placementworker-core.js:complexity",
+    "src/nest/svgparser-core.js:complexity",
+    "src/nest/geometryutil-core.js:complexity",
+    "src/nest/svgnest-core.js:complexity"
+  ],
+  "file_lines_categories": true
+}
