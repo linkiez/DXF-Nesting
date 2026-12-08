@@ -4,10 +4,10 @@
   "description": "2D nesting, cut path planning, post-processing and review for DXF parts",
   "type": "module",
   "main": "./lib/index.js",
-  "types": "./types/index.d.ts",
+  "types": "./lib/index.d.ts",
   "exports": {
     ".": {
-      "types": "./types/index.d.ts",
+      "types": "./lib/index.d.ts",
       "import": "./lib/index.js",
       "default": "./lib/index.js"
     },
@@ -17,6 +17,10 @@
       "default": "./lib/nesting/review/three/index.js"
     }
   },
+  "files": [
+    "lib",
+    "dist"
+  ],
   "peerDependencies": {
     "three": "^0.187.0"
   },
