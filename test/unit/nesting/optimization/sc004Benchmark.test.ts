@@ -53,7 +53,10 @@ describe('optimization/sc004 — reference job (100 parts / 5 sheets)', () => {
     expect(response.unplaced).toHaveLength(0)
   })
 
-  it('reaches the 2× gate when accelerated, otherwise records the fallback', async () => {
+  it('reaches the 2× gate when accelerated, otherwise records the fallback', async function () {
+    // Two full runs of the job: more than mocha's 2 s default on a CI runner.
+    this.timeout(15_000)
+
     const baselineStarted = Date.now()
     await firstValueFrom(nestTrueShape({
       stock: fixture.stock,
