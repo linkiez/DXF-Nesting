@@ -1,4 +1,5 @@
 import { extractContours } from './extract'
+import { joinPaths } from './joinPaths'
 import { resolveUnit } from './units'
 import { closeGap, hasSelfIntersection, normalizeOrientation } from './repair'
 import { simplify } from './simplify'
@@ -123,7 +124,9 @@ async function runPrepareParts(
   const { tolerance, cutWidthAllowance } = options
   const candidates: Candidate[] = []
 
-  for (const contour of extractContours(dxf, issues)) {
+  const extracted = extractContours(dxf, issues)
+
+  for (const contour of options.joinOpenPaths ? joinPaths(extracted, tolerance) : extracted) {
     throwIfAborted(signal)
     const repairs: Repair[] = []
     const warnings: Warning[] = []

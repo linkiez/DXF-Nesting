@@ -6,6 +6,8 @@ Preparação de peças: extract → units → repair → simplify → offset →
 ## Responsabilidades
 - `prepareParts`/`prepare`: extrai contornos, unifica unidade, repara, simplifica, aplica cut width e classifica; reporta issues com motivo explícito.
 
+- `joinOpenPaths` (opção, desligada por padrão): `joinPaths.ts` liga linhas, arcos e polilinhas abertas cujas pontas se encontram dentro da tolerância; o que não fecha continua como `OPEN_BOUNDARY`.
+
 ## Entradas / Saídas
 - Entradas: DXF + `PrepareOptions` (inclui `signal?: AbortSignal`).
 - Saídas: `Observable<PrepareResult>` — lazy/cold: nada roda antes do `subscribe`, cada assinatura reexecuta o pipeline, `unsubscribe` faz teardown silencioso (sem `next`/`complete`/`error`).
@@ -19,4 +21,4 @@ Preparação de peças: extract → units → repair → simplify → offset →
 3. Emite `PrepareResult` uma vez e completa.
 
 ## Dependências
-`../types`, `rxjs`, `../../async/observableFlow`, submódulos `extract/units/repair/simplify/offset/classify`.
+`../types`, `rxjs`, `../../async/observableFlow`, submódulos `extract/joinPaths/units/repair/simplify/offset/classify`.
