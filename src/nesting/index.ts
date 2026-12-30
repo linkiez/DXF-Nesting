@@ -420,6 +420,7 @@ export * from './risk'
 // Remnants and shear
 // ─────────────────────────────────────────────
 
+export * from './sheet'
 export { proposeRemnants } from './remnants/proposeRemnants'
 export type { RemnantProposal, RemnantRequest } from './remnants/proposeRemnants'
 export { planGuillotineCuts } from './guillotine'
