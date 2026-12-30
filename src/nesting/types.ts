@@ -202,6 +202,8 @@ export interface StockItem extends StockSheet {
 export interface PartRequest {
   shape: NestableShape
   quantity: number
+  /** Angles permitted for this part. Omitted, the list of the request (`options.allowedRotations`) applies. */
+  allowedRotations?: readonly number[]
   /** Restrict rotation to the grain-aligned subset of allowedRotations. */
   grainLocked?: boolean
   /**

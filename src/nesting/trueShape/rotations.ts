@@ -16,15 +16,16 @@ export function angleDistanceMod180(a: number, b: number): number {
 }
 
 /**
- * Effective rotation list for a part.
+ * Effective rotation list for a part: its own list, or the one of the request when it has none.
  *
  * Returns `null` when the part is grain-locked without a declared `grainAngle`: that part must
  * be reported as unplaced rather than placed at an arbitrary orientation (FR-004).
  */
 export function effectiveRotations(
-  part: PartRequest,
-  allowed: readonly number[] = DEFAULT_ALLOWED_ROTATIONS,
+  part: Pick<PartRequest, 'allowedRotations' | 'grainLocked' | 'grainAngle'>,
+  requestRotations: readonly number[] = DEFAULT_ALLOWED_ROTATIONS,
 ): number[] | null {
+  const allowed = part.allowedRotations?.length ? part.allowedRotations : requestRotations
   if (!part.grainLocked) return [...allowed]
   if (part.grainAngle === undefined) return null
 
