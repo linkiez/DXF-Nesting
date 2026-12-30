@@ -1,4 +1,5 @@
 import type { CutContour, CutLayout, CutProcessProfile } from './types'
+import { listWaitingContours } from './dependencies'
 import { transformedContour } from './geometry'
 import { startRingAt } from './ring'
 
@@ -53,7 +54,7 @@ export function profileOfContour(contour: CutContour, layout: CutLayout, profile
 }
 
 /**
- * Put the contours with a manual position first, in that order, and keep every hole before its outer contour.
+ * Put the contours with a manual position first, in that order, and keep each one after the contours it waits for.
  *
  * @param ordered - Contours in the order of the strategy.
  * @param layout - Layout with the overrides.
@@ -66,12 +67,13 @@ export function applyManualOrder(ordered: readonly CutContour[], layout: CutLayo
     .map((contour, index) => ({ contour, index, position: position(contour) }))
     .sort((a, b) => (a.position === b.position ? a.index - b.index : a.position - b.position))
     .map((item) => item.contour)
+  const waiting = listWaitingContours(ordered)
   const result: CutContour[] = []
   const done = new Set<string>()
   const add = (contour: CutContour): void => {
     if (done.has(contour.id)) return
     done.add(contour.id)
-    for (const hole of wanted) if (hole.parentContourId === contour.id) add(hole)
+    for (const other of wanted) if (waiting.get(other.id)?.includes(contour.id)) add(other)
     result.push(contour)
   }
   wanted.forEach(add)

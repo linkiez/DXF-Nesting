@@ -183,6 +183,7 @@ async function runPrepareParts(
         code: 'SELF_INTERSECTION',
         severity: 'rejection',
         source: contour.source,
+        bbox: bboxOf(ring),
         detail: 'contour self-intersects',
       })
       continue

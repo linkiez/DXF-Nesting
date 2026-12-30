@@ -8,6 +8,7 @@ import {
 } from './geometry'
 import { contourPieces, type ContourPiece } from './contourActions'
 import { pierceCandidate, tabCandidates } from './entries'
+import { isRingInside } from './dependencies'
 import { applyManualOrder, contoursWithStart, profileOfContour, validateOverrides } from './overrides'
 import { longestSideMiddles, startRingAt } from './ring'
 import { sequenceContours } from './sequence'
@@ -102,13 +103,15 @@ function nearbyRings(
   }).map((item) => rings.get(item.id) ?? [])
 }
 
-/** Outer contours still to cut that a rapid to `contour` should not cross. */
-const uncutParts = (contour: CutContour, contours: readonly CutContour[], completed: ReadonlySet<string>): CutContour[] =>
+/** Outer contours still to cut that a rapid to `contour` should not cross; the one around it has to be crossed. */
+const uncutParts = (
+  contour: CutContour, contours: readonly CutContour[], completed: ReadonlySet<string>, isAround: (item: CutContour) => boolean,
+): CutContour[] =>
   contours.filter((item) =>
     item.id !== contour.id &&
     item.isOuter &&
     !completed.has(item.id) &&
-    !(completed.size > 0 && item.id === contour.parentContourId),
+    !(completed.size > 0 && (item.id === contour.parentContourId || isAround(item))),
   )
 
 const isOrigin = (point: Point2D): boolean => point.x === 0 && point.y === 0
@@ -206,6 +209,8 @@ function generateActions(
     if (!sheet) continue
     const rules = profileOfContour(contour, layout, profile)
     const others = nearbyRings(contour, contours, rings, boxes, pierceCandidate(contour, rules).lead.length)
+    const place = ({ id }: CutContour) => ({ ring: rings.get(id)!, bounds: boxes.get(id)! })
+    const isAround = (item: CutContour): boolean => isRingInside(place(contour), place(item))
     const { pieces, problem } = fittingPieces(contour, rules, others, sheet, layout.overrides?.[contour.id])
     if (problem) problems.push(problem)
     pieces.forEach((piece, index) => {
@@ -213,7 +218,7 @@ function generateActions(
       const isFirstMove = layout.startPoint !== undefined && isOrigin(current) && isOrigin(layout.startPoint)
       const rapidProblem = index > 0 || isFirstMove
         ? undefined
-        : validateRapidRoute(current, piece.pierce, uncutParts(contour, contours, completed), profile.clearance.keptMaterial)
+        : validateRapidRoute(current, piece.pierce, uncutParts(contour, contours, completed, isAround), profile.clearance.keptMaterial)
       problems.push(...[
         validatePiercePoint(piece.pierce, contour, layout, profile.pierce.clearance),
         rapidProblem && withPolicy(rapidProblem, profile),

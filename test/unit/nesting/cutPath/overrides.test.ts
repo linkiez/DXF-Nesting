@@ -78,4 +78,16 @@ describe('cutPath/pierce metadata', () => {
     assert.deepEqual(pierce('a-hole'), { kerfSide: 'left' })
     assert.deepEqual(pierce('b'), { kerfSide: 'right', quality: 2 })
   })
+
+  it('cuts what is inside a hole of another part before the hole, in any strategy and manual order', () => {
+    const nested = [
+      contour('big-hole', rect(100, 100, 400, 400), 'big'), contour('big', rect(50, 50, 500, 500)),
+      contour('small-hole', rect(230, 230, 20, 20), 'small'), contour('small', rect(200, 200, 100, 100)),
+    ]
+    const expected = ['small-hole', 'small', 'big-hole', 'big']
+    for (const strategy of ['input', 'nearest-neighbour', 'stable-2-opt'] as const) {
+      assert.deepEqual(order(layoutOf(nested), strategy), expected, strategy)
+    }
+    assert.deepEqual(order(layoutOf(nested, { overrides: { 'big-hole': { order: 1 } } })), expected)
+  })
 })

@@ -1,6 +1,7 @@
 import type { Point2D } from '../types'
 import { EPSILON } from '../config'
 import { distance } from '../polygonUtils'
+import { listWaitingContours } from './dependencies'
 import { transformedContour } from './geometry'
 import type { CutContour, CutSequenceStrategy } from './types'
 
@@ -16,23 +17,20 @@ const entryPoint = (contour: CutContour): Point2D =>
 const compareStable = (a: IndexedContour, b: IndexedContour): number =>
   a.contour.id.localeCompare(b.contour.id) || a.index - b.index
 
-/** Counts the holes still to cut of each outer contour, so that a contour is known to be free without a search. */
-class HoleCounter {
+/** Counts what each contour still waits for, so that a contour is known to be free without a search. */
+class WaitCounter {
   private readonly pending = new Map<string, number>()
 
-  constructor(contours: readonly CutContour[]) {
-    for (const { parentContourId: parent } of contours) {
-      if (parent) this.pending.set(parent, (this.pending.get(parent) ?? 0) + 1)
-    }
+  constructor(private readonly waiting: ReadonlyMap<string, readonly string[]>) {
+    for (const id of [...waiting.values()].flat()) this.pending.set(id, (this.pending.get(id) ?? 0) + 1)
   }
 
   isFree(contour: CutContour): boolean {
-    return !contour.isOuter || (this.pending.get(contour.id) ?? 0) === 0
+    return (this.pending.get(contour.id) ?? 0) === 0
   }
 
   finish(contour: CutContour): void {
-    const parent = contour.parentContourId
-    if (parent) this.pending.set(parent, (this.pending.get(parent) ?? 0) - 1)
+    for (const id of this.waiting.get(contour.id) ?? []) this.pending.set(id, (this.pending.get(id) ?? 0) - 1)
   }
 }
 
@@ -43,16 +41,16 @@ const firstBy = (items: readonly IndexedContour[], compare: Compare, current: Po
 
 /** Take contours one by one, always the first free one by `compare`; the current entry point is given to it. */
 function takeInOrder(contours: readonly CutContour[], startPoint: Point2D, compare: Compare): CutContour[] {
-  const holes = new HoleCounter(contours)
+  const waits = new WaitCounter(listWaitingContours(contours))
   let remaining = contours.map((contour, index) => ({ contour, index, entry: entryPoint(contour) }))
   const ordered: CutContour[] = []
   let current = startPoint
   while (remaining.length > 0) {
-    const free = remaining.filter((item) => holes.isFree(item.contour))
+    const free = remaining.filter((item) => waits.isFree(item.contour))
     const next = firstBy(free.length > 0 ? free : remaining, compare, current)
     ordered.push(next.contour)
     current = next.entry
-    holes.finish(next.contour)
+    waits.finish(next.contour)
     remaining = remaining.filter((item) => item !== next)
   }
   return ordered
@@ -64,11 +62,11 @@ const nearestNeighbour = (contours: readonly CutContour[], startPoint: Point2D):
   takeInOrder(contours, startPoint, (a, b, current) =>
     distance(current, a.entry) - distance(current, b.entry) || compareStable(a, b))
 
-/** A hole must be cut while its part is still held by the sheet: before the outer contour. */
-function orderIsSafe(contours: readonly CutContour[]): boolean {
+/** No contour may be cut before one it waits for. */
+function orderIsSafe(contours: readonly CutContour[], waiting: ReadonlyMap<string, readonly string[]>): boolean {
   const finished = new Set<string>()
   for (const contour of contours) {
-    if (contour.parentContourId && finished.has(contour.parentContourId)) return false
+    if (waiting.get(contour.id)?.some((id) => finished.has(id))) return false
     finished.add(contour.id)
   }
   return true
@@ -80,6 +78,7 @@ function twoOpt(
   budget: number,
 ): CutContour[] {
   const result = [...initial]
+  const waiting = listWaitingContours(initial)
   const entries = new Map(initial.map((contour) => [contour.id, entryPoint(contour)]))
   let steps = 0
   let improved = true
@@ -104,7 +103,7 @@ function twoOpt(
           ...result.slice(first, second + 1).reverse(),
           ...result.slice(second + 1),
         ]
-        if (!orderIsSafe(candidate)) continue
+        if (!orderIsSafe(candidate, waiting)) continue
         if (routeLength(candidate) + EPSILON < currentLength) {
           result.splice(0, result.length, ...candidate)
           improved = true
