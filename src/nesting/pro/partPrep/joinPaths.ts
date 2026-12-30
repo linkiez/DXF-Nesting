@@ -50,6 +50,10 @@ class EndIndex {
   }
 }
 
+/** A line drawn over a single point is a slip of the drawing, not an outline left open. */
+const hasLength = (vertices: readonly Point[], tolerance: number): boolean =>
+  vertices.some((point) => distance(point, vertices[0]) > tolerance)
+
 /** Follows the ends from one path until they come back to its start; `null` when they do not. */
 function closeChain(
   open: readonly RawContour[],
@@ -77,14 +81,14 @@ function closeChain(
 
 /**
  * Joins the open paths whose ends meet into closed contours: most drawings have their outlines made of loose lines and arcs.
- * What does not close stays as it was drawn, so each open entity is still reported.
+ * What does not close stays as it was drawn, so each open entity is still reported; one without length is dropped.
  *
  * @param contours - Contours of the drawing, in its order.
  * @param tolerance - Largest distance between two ends that meet.
  * @returns The contours; a joined one keeps the source of its first path.
  */
 export function joinPaths(contours: readonly RawContour[], tolerance: number): RawContour[] {
-  const open = contours.filter(({ closed }) => !closed)
+  const open = contours.filter(({ closed, vertices }) => !closed && hasLength(vertices, tolerance))
   const index = new EndIndex(open, tolerance)
   const used = new Set<number>()
   const joined: RawContour[] = []

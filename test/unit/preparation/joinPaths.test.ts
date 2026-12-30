@@ -67,4 +67,25 @@ describe('prepareParts with joinOpenPaths', () => {
       assert.equal(parts[0].holes.length, holes)
     })
   }
+
+  it('drops a line without length instead of calling it an open outline', async () => {
+    const { parts, issues } = await prepare({ entities: [...outline(RECTANGLE), line([0, 0], [0, 0], 9)] })
+
+    assert.deepEqual(issues, [])
+    assert.equal(parts.length, 1)
+  })
+
+  it('says where the geometry it refused is', async () => {
+    const { issues } = await prepare({ entities: [...outline(RECTANGLE), line([20, 70], [180, 70], 9)] })
+
+    assert.equal(issues.length, 1)
+    assert.equal(issues[0].code, 'OPEN_BOUNDARY')
+    assert.deepEqual(issues[0].bbox, { minX: 20, minY: 70, maxX: 180, maxY: 70 })
+  })
+
+  it('ignores the windows of the paper layout', async () => {
+    const viewport = { type: 'VIEWPORT', handle: 'V1', layer: '0' }
+
+    assert.deepEqual((await prepare({ entities: [...outline(RECTANGLE), viewport] })).issues, [])
+  })
 })

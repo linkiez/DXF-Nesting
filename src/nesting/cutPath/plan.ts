@@ -29,6 +29,7 @@ import type {
   CutProcessProfile,
   CutPathProblem,
   CutPlanStats,
+  LeadSpec,
 } from './types'
 
 /** Bound on the alternative starts tried for one contour. */
@@ -124,6 +125,47 @@ const leadProblem = (contour: CutContour): CutPathProblem => ({
   contourId: contour.id,
 })
 
+const shortLeadWarning = (contour: CutContour, leadLength: number): CutPathProblem => ({
+  code: 'LEAD_SHORTENED',
+  severity: 'warning',
+  message: `Lead for contour ${contour.id} was shortened to ${leadLength} to fit.`,
+  sheetId: contour.sheetId,
+  partId: contour.partId,
+  contourId: contour.id,
+  leadLength,
+})
+
+const halfWidth = ({ shape: { bbox } }: CutContour): number => Math.min(bbox.width, bbox.height) / 2
+
+const passesMiddle = (contour: CutContour, lead: LeadSpec): boolean => !contour.isOuter && lead.length > halfWidth(contour) + EPSILON
+
+/** Shorter leads to try, longest first. */
+function shorterLengths(contour: CutContour, lead: LeadSpec): number[] {
+  if (!lead.shorten || lead.placement !== 'automatic' || lead.type === 'none') return []
+  const longest = passesMiddle(contour, lead) ? halfWidth(contour) : lead.length / 2
+  // Rounded down, so that the length said to the user is the one used.
+  return [longest, longest / 2, longest / 4]
+    .map((length) => Math.floor(length * 100) / 100)
+    .filter((length) => length > 0)
+}
+
+/** Pieces with the longest lead that fits; the ones of the lead asked, not clear, when none does. */
+function fittingPieces(
+  contour: CutContour, rules: CutProcessProfile, others: readonly (readonly Point2D[])[], sheet: CutLayout['sheets'][number],
+  override: ContourOverride | undefined,
+): { pieces: ContourPiece[]; problem?: CutPathProblem } {
+  const { lead } = pierceCandidate(contour, rules)
+  const lengths = shorterLengths(contour, lead)
+  const asked = clearPieces(contour, rules, others, sheet, override)
+  if (asked.clear && !(lengths.length > 0 && passesMiddle(contour, lead))) return { pieces: asked.pieces }
+  for (const length of lengths) {
+    const shorter = { ...rules, lead: { ...lead, length }, pierce: { clearance: rules.pierce.clearance } }
+    const { pieces, clear } = clearPieces(contour, shorter, others, sheet, override)
+    if (clear) return { pieces, problem: shortLeadWarning(contour, length) }
+  }
+  return asked.clear ? { pieces: asked.pieces } : { pieces: asked.pieces, problem: leadProblem(contour) }
+}
+
 /**
  * Pieces of a contour with every lead in the scrap and inside the sheet.
  *
@@ -164,8 +206,8 @@ function generateActions(
     if (!sheet) continue
     const rules = profileOfContour(contour, layout, profile)
     const others = nearbyRings(contour, contours, rings, boxes, pierceCandidate(contour, rules).lead.length)
-    const { pieces, clear } = clearPieces(contour, rules, others, sheet, layout.overrides?.[contour.id])
-    if (!clear) problems.push(leadProblem(contour))
+    const { pieces, problem } = fittingPieces(contour, rules, others, sheet, layout.overrides?.[contour.id])
+    if (problem) problems.push(problem)
     pieces.forEach((piece, index) => {
       actions.push(action('rapid', [current, piece.pierce], contour), ...piece.actions)
       const isFirstMove = layout.startPoint !== undefined && isOrigin(current) && isOrigin(layout.startPoint)

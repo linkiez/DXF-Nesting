@@ -64,6 +64,8 @@ export interface PreparationIssue {
   severity: 'rejection' | 'warning'
   source: SourceRef
   depth?: number
+  /** Place of the geometry that was refused, when it could be read. */
+  bbox?: BBox
   detail: string
 }
 

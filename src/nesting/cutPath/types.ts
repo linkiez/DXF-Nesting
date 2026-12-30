@@ -34,6 +34,11 @@ export interface LeadSpec {
   angle: number
   /** `automatic` puts the lead in the scrap: inside a hole and outside a part. */
   placement: 'inside' | 'outside' | 'automatic'
+  /**
+   * Shortens an `automatic` lead that fits nowhere on the contour, or that would pass the middle of a hole and pierce
+   * close to its opposite side, with a `LEAD_SHORTENED` warning.
+   */
+  shorten?: boolean
 }
 
 /** Pierce-point and small-hole process rules. */
@@ -239,6 +244,7 @@ export type CutPathProblemCode =
   | 'OUT_OF_BOUNDS'
   | 'RAPID_OVER_PART'
   | 'LEAD_CROSSES_GEOMETRY'
+  | 'LEAD_SHORTENED'
   | 'TAB_TOO_WIDE'
   | 'COMMON_LINE_REJECTED'
   | 'ENTRY_INVALID'
@@ -260,6 +266,8 @@ export interface CutPathProblem {
   partId?: string
   /** Related contour, when available. */
   contourId?: string
+  /** Length used in place of the one asked, in `LEAD_SHORTENED`. */
+  leadLength?: number
   /** Index of the rejected action, when available. */
   actionIndex?: number
 }

@@ -138,6 +138,7 @@ async function runPrepareParts(
           code: 'OPEN_BOUNDARY',
           severity: 'rejection',
           source: contour.source,
+          bbox: bboxOf(ring),
           detail: `${contour.source.entityType} is an open primitive`,
         })
         continue
@@ -157,6 +158,7 @@ async function runPrepareParts(
           code: tooLarge ? 'GAP_TOO_LARGE' : 'OPEN_BOUNDARY',
           severity: 'rejection',
           source: contour.source,
+          bbox: bboxOf(ring),
           detail: tooLarge ? `gap ${result.gap} exceeds tolerance` : 'contour is not closed',
         })
         continue
@@ -190,6 +192,7 @@ async function runPrepareParts(
         code: 'ZERO_AREA',
         severity: 'rejection',
         source: contour.source,
+        bbox: bboxOf(ring),
         detail: 'zero usable area',
       })
       continue
