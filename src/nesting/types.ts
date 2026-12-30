@@ -181,6 +181,15 @@ export interface StockSheet {
 
   /** Inner contours; edge clearance applies to these (true-shape nesting) */
   holes?: NestableShape[]
+
+  /** Areas that no part may touch or enter; they may reach the border of the sheet (true-shape nesting) */
+  exclusions?: readonly SheetExclusion[]
+}
+
+/** Area of a sheet that cannot be used: already cut, damaged or missing. */
+export interface SheetExclusion {
+  id: string
+  outline: Point2D[]
 }
 
 /** A stock item the caller makes available for a job (true-shape nesting). */
@@ -244,6 +253,11 @@ export interface ExecutionBackendReport {
 export interface NestRequest {
   stock: StockItem[]
   parts: PartRequest[]
+  /**
+   * Placements kept as they are. The search treats them as obstacles at `partToPartClearance`; they need `sheetId` and
+   * `transformedVertices`, do not use the requested quantity and are not returned.
+   */
+  fixed?: readonly Placement[]
   edgeClearance: number
   partToPartClearance: number
   seed: number

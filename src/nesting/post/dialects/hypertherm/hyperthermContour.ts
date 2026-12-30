@@ -12,6 +12,8 @@ export interface HyperthermContourContext {
   readonly mapPoint: (point: Point2D) => Point2D
   readonly settings: ProcessSettings
   readonly dialect: { readonly highDefinitionKey: string }
+  /** First contour of the process: the height is sensed before its pierce. */
+  readonly isFirst: boolean
 }
 
 type KerfSide = 'left' | 'right' | 'none'
@@ -43,6 +45,9 @@ function writeKerf(side: KerfSide | undefined, context: HyperthermContourContext
 /**
  * Write one contour of a Hypertherm program in the vendor's format.
  *
+ * As in the active shop post, the first pierce of the process and every high-definition contour sense the height
+ * (`M07 HS`), a high-definition contour never turns the height control on and every lead-out is cut with it frozen.
+ *
  * Order: rapid, kerf value (`G43 X`) and side (`G41`/`G42`, immediately before `M07`), cut on, optional height control
  * freeze around the lead-in, the feed word (once per change, per contour), moves, cut off, kerf cancel. The kerf side
  * comes from the `kerfSide` metadata (`left`, `right` or `none`); a missing value is an error and never a default.
@@ -57,10 +62,12 @@ export function emitHyperthermContour(contour: Contour, context: HyperthermConto
   const target = mapPoint(contour.rapidTarget)
   writer.beginLine().word('G', '00').word('X', target.x).word('Y', target.y).endLine()
   writeKerf(side, context)
-  writer.line(isHighDefinition(contour, context) ? 'M07 HS' : 'M07')
+  const highDefinition = isHighDefinition(contour, context)
+  writer.line(highDefinition || context.isFirst ? 'M07 HS' : 'M07')
   const leadIns = contour.motions.filter((m) => m.action.kind === 'lead-in').map((m) => m.action)
-  const rest = contour.motions.filter((m) => m.action.kind !== 'lead-in').map((m) => m.action)
-  const freeze = settings.m50n === true && leadIns.length > 0
+  const leadOuts = contour.motions.filter((m) => m.action.kind === 'lead-out').map((m) => m.action)
+  const rest = contour.motions.filter((m) => m.action.kind !== 'lead-in' && m.action.kind !== 'lead-out').map((m) => m.action)
+  const freeze = (settings.m50n === true || highDefinition) && leadIns.length > 0
   const feed = numberSetting(settings, 'feed')
   let lastFeed: number | undefined
   const setFeed = (value: number | undefined): void => {
@@ -68,12 +75,17 @@ export function emitHyperthermContour(contour: Contour, context: HyperthermConto
     writer.beginLine().word('F', value).endLine()
     lastFeed = value
   }
-  if (freeze) writer.line('M50N')
+  if (freeze) writer.line('M50 N')
   setFeed(leadIns.length > 0 ? numberSetting(settings, 'leadInFeed') ?? feed : feed)
   emitIncrementalMoves(leadIns, writer, mapPoint, { arcMinimumSweep: 0 })
-  if (freeze) writer.line('M51')
+  if (freeze && !highDefinition) writer.line('M51')
   setFeed(feed)
   emitIncrementalMoves(rest, writer, mapPoint, { arcMinimumSweep: 0 })
+  if (leadOuts.length > 0) {
+    const earlyStop = numberSetting(settings, 'earlyStop')
+    writer.line(earlyStop ? `M50H${earlyStop}` : 'M50')
+    emitIncrementalMoves(leadOuts, writer, mapPoint, { arcMinimumSweep: 0 })
+  }
   writer.line(settings.rt === true ? 'M08 RT' : 'M08')
   writer.line('G40')
   if (side !== undefined) return []

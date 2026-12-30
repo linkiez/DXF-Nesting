@@ -7,6 +7,7 @@ import type { CutContour, CutSequenceStrategy } from './types'
 interface IndexedContour {
   contour: CutContour
   index: number
+  entry: Point2D
 }
 
 const entryPoint = (contour: CutContour): Point2D =>
@@ -15,68 +16,60 @@ const entryPoint = (contour: CutContour): Point2D =>
 const compareStable = (a: IndexedContour, b: IndexedContour): number =>
   a.contour.id.localeCompare(b.contour.id) || a.index - b.index
 
-function dependenciesSatisfied(
-  candidate: CutContour,
-  selected: readonly CutContour[],
-  allContours: readonly CutContour[],
-): boolean {
-  if (!candidate.isOuter) return true
-  return allContours
-    .filter((contour) => contour.parentContourId === candidate.id)
-    .every((contour) => selected.some((item) => item.id === contour.id))
-}
+/** Counts the holes still to cut of each outer contour, so that a contour is known to be free without a search. */
+class HoleCounter {
+  private readonly pending = new Map<string, number>()
 
-function safeOrder(contours: readonly CutContour[]): IndexedContour[] {
-  const indexed = contours.map((contour, index) => ({ contour, index }))
-  const result: IndexedContour[] = []
-  const remaining = [...indexed]
-  while (remaining.length > 0) {
-    const selected = remaining.filter((item) =>
-      dependenciesSatisfied(
-        item.contour,
-        result.map((entry) => entry.contour),
-        contours,
-      ),
-    )
-    const candidates = selected.length > 0 ? selected : remaining
-    const next = candidates.slice().sort(compareStable)[0]
-    result.push(next)
-    remaining.splice(remaining.indexOf(next), 1)
+  constructor(contours: readonly CutContour[]) {
+    for (const { parentContourId: parent } of contours) {
+      if (parent) this.pending.set(parent, (this.pending.get(parent) ?? 0) + 1)
+    }
   }
-  return result
+
+  isFree(contour: CutContour): boolean {
+    return !contour.isOuter || (this.pending.get(contour.id) ?? 0) === 0
+  }
+
+  finish(contour: CutContour): void {
+    const parent = contour.parentContourId
+    if (parent) this.pending.set(parent, (this.pending.get(parent) ?? 0) - 1)
+  }
 }
 
-function nearestNeighbour(
-  contours: readonly CutContour[],
-  startPoint: Point2D,
-): CutContour[] {
-  const remaining = contours.map((contour, index) => ({ contour, index }))
+type Compare = (a: IndexedContour, b: IndexedContour, current: Point2D) => number
+
+const firstBy = (items: readonly IndexedContour[], compare: Compare, current: Point2D): IndexedContour =>
+  items.reduce((best, item) => (compare(item, best, current) < 0 ? item : best))
+
+/** Take contours one by one, always the first free one by `compare`; the current entry point is given to it. */
+function takeInOrder(contours: readonly CutContour[], startPoint: Point2D, compare: Compare): CutContour[] {
+  const holes = new HoleCounter(contours)
+  let remaining = contours.map((contour, index) => ({ contour, index, entry: entryPoint(contour) }))
   const ordered: CutContour[] = []
   let current = startPoint
   while (remaining.length > 0) {
-    const eligible = remaining.filter((item) =>
-      dependenciesSatisfied(item.contour, ordered, contours),
-    )
-    const candidates = eligible.length > 0 ? eligible : remaining
-    candidates.sort((a, b) =>
-      distance(current, entryPoint(a.contour)) -
-        distance(current, entryPoint(b.contour)) ||
-      a.contour.id.localeCompare(b.contour.id) ||
-      a.index - b.index,
-    )
-    const next = candidates[0]
+    const free = remaining.filter((item) => holes.isFree(item.contour))
+    const next = firstBy(free.length > 0 ? free : remaining, compare, current)
     ordered.push(next.contour)
-    current = entryPoint(next.contour)
-    remaining.splice(remaining.indexOf(next), 1)
+    current = next.entry
+    holes.finish(next.contour)
+    remaining = remaining.filter((item) => item !== next)
   }
   return ordered
 }
 
+const safeOrder = (contours: readonly CutContour[]): CutContour[] => takeInOrder(contours, { x: 0, y: 0 }, compareStable)
+
+const nearestNeighbour = (contours: readonly CutContour[], startPoint: Point2D): CutContour[] =>
+  takeInOrder(contours, startPoint, (a, b, current) =>
+    distance(current, a.entry) - distance(current, b.entry) || compareStable(a, b))
+
+/** A hole must be cut while its part is still held by the sheet: before the outer contour. */
 function orderIsSafe(contours: readonly CutContour[]): boolean {
-  const seen = new Set<string>()
+  const finished = new Set<string>()
   for (const contour of contours) {
-    if (contour.parentContourId && !seen.has(contour.parentContourId)) return false
-    seen.add(contour.id)
+    if (contour.parentContourId && finished.has(contour.parentContourId)) return false
+    finished.add(contour.id)
   }
   return true
 }
@@ -87,13 +80,14 @@ function twoOpt(
   budget: number,
 ): CutContour[] {
   const result = [...initial]
+  const entries = new Map(initial.map((contour) => [contour.id, entryPoint(contour)]))
   let steps = 0
   let improved = true
   const routeLength = (items: readonly CutContour[]): number => {
     let total = 0
     let current = startPoint
     for (const item of items) {
-      const next = entryPoint(item)
+      const next = entries.get(item.id) ?? entryPoint(item)
       total += distance(current, next)
       current = next
     }
@@ -131,8 +125,8 @@ export function sequenceContours(
   budget = Math.max(1, contours.length * contours.length * 2),
 ): CutContour[] {
   const safe = safeOrder(contours)
-  if (strategy === 'input') return safe.map((item) => item.contour)
-  const nearest = nearestNeighbour(safe.map((item) => item.contour), startPoint)
+  if (strategy === 'input') return safe
+  const nearest = nearestNeighbour(safe, startPoint)
   return strategy === 'stable-2-opt'
     ? twoOpt(nearest, startPoint, Math.max(0, Math.floor(budget)))
     : nearest

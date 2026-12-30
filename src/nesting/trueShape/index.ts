@@ -112,6 +112,12 @@ function validateRequest(request: NestRequest): string[] {
     }
   }
 
+  for (const placement of request.fixed ?? []) {
+    if (!placement.sheetId || !seen.has(placement.sheetId) || !placement.transformedVertices?.length) {
+      errors.push(`fixed placement of "${placement.shapeId}" needs a known sheetId and transformedVertices`)
+    }
+  }
+
   return errors
 }
 
@@ -214,7 +220,8 @@ async function runNestTrueShape(
     requests.push({ request: part, rotations })
   }
 
-  const instanceCount = requests.reduce((sum, r) => sum + r.request.quantity, 0)
+  const fixed = request.fixed ?? []
+  const instanceCount = requests.reduce((sum, r) => sum + r.request.quantity, fixed.length)
   const budgetLimit = Math.max(
     instanceCount * Math.max(stock.length, 1) * DEFAULT_SEARCH_BUDGET_FACTOR,
     1,
@@ -231,6 +238,7 @@ async function runNestTrueShape(
     budgetLimit,
     strategies,
     objective,
+    fixed,
   )
   const baselineScoringMs = Date.now() - baselineStartedAtMs
   let arrangement = baselineResult.arrangement
@@ -250,6 +258,7 @@ async function runNestTrueShape(
         strategies,
         objective,
         createGpuScorer(selection.device, objective),
+        fixed,
       )
       const acceleratedScoringMs = Date.now() - acceleratedStartedAtMs
       const samePlacements =

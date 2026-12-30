@@ -33,4 +33,4 @@ listMachineConfigurations().map((c) => c.configurationId)
 
 ## Dependências e integrações
 
-`./builtInConfigurations`.
+`../drivers/registry`.

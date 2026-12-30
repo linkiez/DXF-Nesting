@@ -15,6 +15,7 @@ export type {
   CutProcessProfile,
   CutSequenceStrategy,
   ClearanceRules,
+  ContourOverride,
   CommonLineOptions,
   CommonLineCandidate,
   LeadSpec,
@@ -27,6 +28,9 @@ export type {
 export {
   planCutPath,
 } from './plan'
+
+export { fitArcs } from './fitArcs'
+export type { FittedPiece } from './fitArcs'
 
 export {
   sequenceContours,

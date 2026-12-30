@@ -25,6 +25,7 @@ export type {
 
   // Stock sheet types
   StockSheet,
+  SheetExclusion,
   StockItem,
 
   // True-shape nesting request/result types
@@ -78,6 +79,8 @@ export type {
   CutProcessProfile,
   CutSequenceStrategy,
   ClearanceRules,
+  ContourOverride,
+  FittedPiece,
   CommonLineOptions,
   CommonLineCandidate,
   LeadSpec,
@@ -101,6 +104,7 @@ export {
   validateCutLayout,
   validateCutProcessProfile,
   validateRapidRoute,
+  fitArcs,
   planCutPath,
   sequenceContours,
   leadCandidate,
@@ -274,6 +278,8 @@ export type {
   ValueClassification,
   ValueSource,
 } from './post/machine'
+export { getMachineDriver, listMachineDrivers, registerMachineDriver } from './post/drivers'
+export type { MachineDriver, MachineParameter } from './post/drivers'
 export { cutChartSettings, findCutChartEntry, importCutChartTable } from './post/cutcharts'
 export type {
   CutChartAbsence,
@@ -409,3 +415,21 @@ export * from './cost'
 
 export * from './edit'
 export * from './risk'
+
+// ─────────────────────────────────────────────
+// Remnants and shear
+// ─────────────────────────────────────────────
+
+export { proposeRemnants } from './remnants/proposeRemnants'
+export type { RemnantProposal, RemnantRequest } from './remnants/proposeRemnants'
+export { planGuillotineCuts } from './guillotine'
+export type {
+  GuillotineOffcut,
+  GuillotinePart,
+  GuillotinePlacement,
+  GuillotineRequest,
+  GuillotineResult,
+  GuillotineSheetPlan,
+  GuillotineStep,
+  GuillotineStock,
+} from './guillotine'

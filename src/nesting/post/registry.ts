@@ -15,6 +15,16 @@ export function registerPostProcessor(processor: PostProcessor): void {
   processors.set(processorKey, processor)
 }
 
+/**
+ * Remove an exact versioned processor.
+ *
+ * @param id - Processor identifier.
+ * @param revision - Exact processor revision.
+ */
+export function unregisterPostProcessor(id: string, revision: string): void {
+  processors.delete(key(id, revision))
+}
+
 /** List registered processor revisions in deterministic order. */
 export function listPostProcessors(): readonly PostProcessorSummary[] {
   return [...processors.values()]

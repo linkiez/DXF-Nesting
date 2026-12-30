@@ -152,6 +152,7 @@ function runArrangement(
   edgeClearance: number,
   partToPartClearance: number,
   budget: SearchBudget,
+  fixed: readonly Placement[],
 ): Arrangement {
   const placements: Placement[] = []
   const placedVertices = new Map<string, Point2D[]>()
@@ -160,6 +161,9 @@ function runArrangement(
   let travelLength = 0
 
   for (const item of stock) perStock.set(item.id, [])
+  for (const placement of fixed) {
+    if (placement.sheetId && placement.transformedVertices) perStock.get(placement.sheetId)?.push(placement.transformedVertices)
+  }
 
   for (const instance of instances) {
     let placed = false
@@ -176,6 +180,7 @@ function runArrangement(
           edgeClearance,
           partToPartClearance,
           item.holes,
+          item.exclusions,
         )) {
           if (!budget.tick()) {
             return {
@@ -310,6 +315,7 @@ function enumerateCandidates(
   partToPartClearance: number,
   budget: SearchBudget,
   strategies: SortStrategy[],
+  fixed: readonly Placement[],
 ): Array<{ arrangement: Arrangement; metrics: LayoutMetrics }> {
   const candidates: Array<{ arrangement: Arrangement; metrics: LayoutMetrics }> = []
 
@@ -323,6 +329,7 @@ function enumerateCandidates(
         edgeClearance,
         partToPartClearance,
         budget,
+        fixed,
       )
       candidates.push({ arrangement, metrics: arrangementMetrics(arrangement, orderedStock) })
     }
@@ -351,6 +358,7 @@ export function searchBestArrangement(
   budgetLimit: number,
   strategies: SortStrategy[],
   weights: OptimizationObjective = DEFAULT_OBJECTIVE_WEIGHTS,
+  fixed: readonly Placement[] = [],
 ): { arrangement: Arrangement; iterations: number } {
   const budget = new SearchBudget(budgetLimit)
   const candidates = enumerateCandidates(
@@ -360,6 +368,7 @@ export function searchBestArrangement(
     partToPartClearance,
     budget,
     strategies,
+    fixed,
   )
   const scores = candidates.map((candidate) => scoreLayout(candidate.metrics, weights))
   return { arrangement: pickBest(candidates, scores), iterations: budget.iterations }
@@ -379,6 +388,7 @@ export async function searchBestArrangementAsync(
   strategies: SortStrategy[],
   weights: OptimizationObjective = DEFAULT_OBJECTIVE_WEIGHTS,
   scorer?: AsyncScorer,
+  fixed: readonly Placement[] = [],
 ): Promise<{ arrangement: Arrangement; iterations: number }> {
   const budget = new SearchBudget(budgetLimit)
   const candidates = enumerateCandidates(
@@ -388,6 +398,7 @@ export async function searchBestArrangementAsync(
     partToPartClearance,
     budget,
     strategies,
+    fixed,
   )
   const scores = scorer
     ? await scorer.score(candidates.map((candidate) => candidate.metrics))

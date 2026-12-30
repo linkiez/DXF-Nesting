@@ -1,17 +1,15 @@
-import type { Point2D } from '../types'
+import type { BoundingBox, Point2D } from '../types'
 import { EPSILON } from '../config'
+import { computeBoundingBox } from '../polygonUtils'
 import {
-  contourBounds,
   rapidRouteDistance,
   routeDistance,
   transformedContour,
 } from './geometry'
-import {
-  leadCandidate,
-  overcutCandidate,
-  pierceCandidate,
-  tabCandidates,
-} from './entries'
+import { contourPieces, type ContourPiece } from './contourActions'
+import { pierceCandidate, tabCandidates } from './entries'
+import { applyManualOrder, contoursWithStart, profileOfContour, validateOverrides } from './overrides'
+import { longestSideMiddles, startRingAt } from './ring'
 import { sequenceContours } from './sequence'
 import {
   validateCutGeometry,
@@ -22,6 +20,7 @@ import {
   validateRapidRoute,
 } from './validate'
 import type {
+  ContourOverride,
   CutAction,
   CutContour,
   CutLayout,
@@ -31,6 +30,9 @@ import type {
   CutPathProblem,
   CutPlanStats,
 } from './types'
+
+/** Bound on the alternative starts tried for one contour. */
+const MAXIMUM_START_TRIES = 24
 
 const copyPoint = (point: Point2D): Point2D => ({ x: point.x, y: point.y })
 
@@ -85,6 +87,66 @@ function boundsProblem(
   }
 }
 
+/** Rings close enough to a contour for its leads to reach them. */
+function nearbyRings(
+  contour: CutContour, contours: readonly CutContour[], rings: ReadonlyMap<string, readonly Point2D[]>,
+  boxes: ReadonlyMap<string, BoundingBox>, reach: number,
+): (readonly Point2D[])[] {
+  const box = boxes.get(contour.id)!
+  return contours.filter((item) => {
+    if (item.id === contour.id || item.sheetId !== contour.sheetId) return false
+    const other = boxes.get(item.id)!
+    return other.minX <= box.maxX + 2 * reach && other.maxX >= box.minX - 2 * reach &&
+      other.minY <= box.maxY + 2 * reach && other.maxY >= box.minY - 2 * reach
+  }).map((item) => rings.get(item.id) ?? [])
+}
+
+/** Outer contours still to cut that a rapid to `contour` should not cross. */
+const uncutParts = (contour: CutContour, contours: readonly CutContour[], completed: ReadonlySet<string>): CutContour[] =>
+  contours.filter((item) =>
+    item.id !== contour.id &&
+    item.isOuter &&
+    !completed.has(item.id) &&
+    !(completed.size > 0 && item.id === contour.parentContourId),
+  )
+
+const isOrigin = (point: Point2D): boolean => point.x === 0 && point.y === 0
+
+const withPolicy = (problem: CutPathProblem, { clearance }: CutProcessProfile): CutPathProblem =>
+  clearance.rapidPolicy === 'warn' ? { ...problem, severity: 'warning' } : problem
+
+const leadProblem = (contour: CutContour): CutPathProblem => ({
+  code: 'LEAD_CROSSES_GEOMETRY',
+  severity: 'error',
+  message: `Lead for contour ${contour.id} cannot fit without crossing geometry or leaving the sheet.`,
+  sheetId: contour.sheetId,
+  partId: contour.partId,
+  contourId: contour.id,
+})
+
+/**
+ * Pieces of a contour with every lead in the scrap and inside the sheet.
+ *
+ * When the leads do not fit at the start of the contour, the middle of its longest sides are tried in order, unless the
+ * caller fixed the start.
+ */
+function clearPieces(
+  contour: CutContour, rules: CutProcessProfile, others: readonly (readonly Point2D[])[], sheet: CutLayout['sheets'][number],
+  override: ContourOverride | undefined,
+): { pieces: ContourPiece[]; clear: boolean } {
+  const fits = (pieces: readonly ContourPiece[]): boolean =>
+    pieces.every((piece) => piece.leadsClear && !piece.actions.some((item) => item.points.some((point) => boundsProblem(point, sheet))))
+  const pieces = contourPieces(contour, rules, others, override?.metadata)
+  if (fits(pieces) || override?.startRatio !== undefined) return { pieces, clear: fits(pieces) }
+  const ring = transformedContour(contour)
+  for (const ratio of longestSideMiddles(ring, MAXIMUM_START_TRIES)) {
+    const moved = { ...contour, placement: { ...contour.placement, transformedVertices: startRingAt(ring, ratio) } }
+    const candidate = contourPieces(moved, rules, others, override?.metadata)
+    if (fits(candidate)) return { pieces: candidate, clear: true }
+  }
+  return { pieces, clear: false }
+}
+
 function generateActions(
   layout: CutLayout,
   profile: CutProcessProfile,
@@ -95,69 +157,32 @@ function generateActions(
   const sheets = new Map(layout.sheets.map((sheet) => [sheet.id, sheet]))
   let current = layout.startPoint ?? { x: 0, y: 0 }
   const completed = new Set<string>()
+  const rings = new Map(contours.map((contour) => [contour.id, transformedContour(contour)]))
+  const boxes = new Map([...rings].map(([id, ring]) => [id, computeBoundingBox(ring)]))
   for (const contour of contours) {
     const sheet = sheets.get(contour.sheetId)
     if (!sheet) continue
-    const entry = pierceCandidate(contour, profile)
-    const lead = leadCandidate(contour, entry.lead)
-    const pierceProblem = validatePiercePoint(
-      entry.point,
-      contour,
-      layout,
-      profile.pierce.clearance,
-    )
-    if (pierceProblem) problems.push(pierceProblem)
-    actions.push(action('rapid', [current, entry.point], contour))
-    const rapidProblem = validateRapidRoute(
-      current,
-      entry.point,
-      contours.filter((item) =>
-        item.id !== contour.id &&
-        item.isOuter &&
-        !completed.has(item.id) &&
-        !(completed.size > 0 && item.id === contour.parentContourId),
-      ),
-      profile.clearance.keptMaterial,
-    )
-    if (
-      rapidProblem &&
-      !(current.x === 0 && current.y === 0 && layout.startPoint?.x === 0 &&
-        layout.startPoint?.y === 0)
-    ) problems.push(rapidProblem)
-    for (const point of [current, entry.point]) {
-      const problem = boundsProblem(point, sheet, contour)
-      if (problem) problems.push(problem)
-    }
-    if (entry.lead.type !== 'none') {
-      actions.push(action('lead-in', [lead.start, lead.end], contour))
-      if (
-        lead.lead.length > contourBounds(contour).width +
-          contourBounds(contour).height ||
-        boundsProblem(lead.start, sheet, contour)
-      ) {
-        problems.push({
-          code: 'LEAD_CROSSES_GEOMETRY',
-          severity: 'error',
-          message: `Lead for contour ${contour.id} cannot fit without crossing geometry or leaving the sheet.`,
-          sheetId: contour.sheetId,
-          partId: contour.partId,
-          contourId: contour.id,
-        })
-      }
-    }
-    actions.push(action('pierce', [entry.point], contour))
-    const vertices = transformedContour(contour)
-    actions.push(action('cut', vertices, contour))
-    if (entry.lead.type !== 'none') {
-      actions.push(action('lead-out', [entry.point, lead.start], contour))
-    }
-    if (profile.overcut.enabled && (profile.overcut.length ?? 0) > EPSILON) {
-      const overcut = overcutCandidate(contour, profile.overcut.length ?? 0)
-      actions.push(action('overcut', [overcut.start, overcut.end], contour))
-    }
-    if (profile.tabs.enabled && contour.isOuter) {
-      const width = profile.tabs.width ?? 0
-      const count = Math.max(0, Math.floor(profile.tabs.count ?? 0))
+    const rules = profileOfContour(contour, layout, profile)
+    const others = nearbyRings(contour, contours, rings, boxes, pierceCandidate(contour, rules).lead.length)
+    const { pieces, clear } = clearPieces(contour, rules, others, sheet, layout.overrides?.[contour.id])
+    if (!clear) problems.push(leadProblem(contour))
+    pieces.forEach((piece, index) => {
+      actions.push(action('rapid', [current, piece.pierce], contour), ...piece.actions)
+      const isFirstMove = layout.startPoint !== undefined && isOrigin(current) && isOrigin(layout.startPoint)
+      const rapidProblem = index > 0 || isFirstMove
+        ? undefined
+        : validateRapidRoute(current, piece.pierce, uncutParts(contour, contours, completed), profile.clearance.keptMaterial)
+      problems.push(...[
+        validatePiercePoint(piece.pierce, contour, layout, profile.pierce.clearance),
+        rapidProblem && withPolicy(rapidProblem, profile),
+        boundsProblem(current, sheet, contour),
+        boundsProblem(piece.pierce, sheet, contour),
+      ].filter((problem) => problem !== undefined))
+      current = piece.end
+    })
+    if (rules.tabs.enabled && contour.isOuter) {
+      const width = rules.tabs.width ?? 0
+      const count = Math.max(0, Math.floor(rules.tabs.count ?? 0))
       if (width > contour.shape.perimeter / Math.max(1, count * 2) + EPSILON) {
         problems.push({
           code: 'TAB_TOO_WIDE',
@@ -168,11 +193,12 @@ function generateActions(
           contourId: contour.id,
         })
       }
-      for (const tab of tabCandidates(contour, width, count)) {
-        actions.push(action('tab', [tab.point], contour))
+      if (rules.tabs.style !== 'gap') {
+        for (const tab of tabCandidates(contour, width, count)) {
+          actions.push(action('tab', [tab.point], contour))
+        }
       }
     }
-    current = entry.point
     completed.add(contour.id)
   }
   if (profile.commonLine.enabled && profile.commonLine.candidates) {
@@ -200,9 +226,11 @@ export function planCutPath(
 ): CutPlanResult {
   validateCutLayout(layout)
   validateCutProcessProfile(profile)
+  validateOverrides(layout)
+  const contours = contoursWithStart(layout)
   const grouped = layout.sheets.map((sheet) => ({
     sheet,
-    contours: layout.contours.filter((contour) => contour.sheetId === sheet.id),
+    contours: contours.filter((contour) => contour.sheetId === sheet.id),
   }))
   const allProblems: CutPathProblem[] = []
   const plans: CutPlan[] = []
@@ -213,12 +241,12 @@ export function planCutPath(
         (profile.sequence.budgetFactor ?? 2) *
         group.contours.length * group.contours.length,
       ))
-    const ordered = sequenceContours(
+    const ordered = applyManualOrder(sequenceContours(
       group.contours,
       profile.sequence.strategy,
       layout.startPoint ?? { x: 0, y: 0 },
       budget,
-    )
+    ), layout)
     const generated = generateActions(layout, profile, ordered)
     const geometryProblems = validateCutGeometry(layout, ordered, profile)
     const problems = [...geometryProblems, ...generated.problems]

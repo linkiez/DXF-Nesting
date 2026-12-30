@@ -24,7 +24,10 @@ const hostingHole = (ring: Ring, other: WorkingPart): Ring | undefined =>
 const zoneViolations = (state: EditState, part: WorkingPart, ring: Ring, edge: number): Violation[] => {
   const sheet = state.working.sheets.get(part.sheetId)
   const holes = (sheet?.holes ?? []).filter((hole) => polygonDistance(ring, hole.vertices) < edge - EPSILON)
-  const zones = (state.input.constraints?.exclusions ?? []).filter((zone) => zone.sheetId === part.sheetId && satCollision(ring, zone.outline, 0))
+  const zones = [
+    ...(state.input.constraints?.exclusions ?? []).filter((zone) => zone.sheetId === part.sheetId),
+    ...(sheet?.exclusions ?? []),
+  ].filter((zone) => satCollision(ring, zone.outline, 0))
   return [
     ...holes.map((hole) => violation('FORBIDDEN_ZONE', { partKey: part.key, zoneId: hole.id })),
     ...zones.map((zone) => violation('FORBIDDEN_ZONE', { partKey: part.key, zoneId: zone.id })),

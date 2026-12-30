@@ -22,7 +22,7 @@ describe('Hypertherm program from a cut chart entry', () => {
     const result = program(settings)
     const lines = result.gcode.split('\n')
     for (const expected of ['G59 V502 F34', 'G59 V503 F1', 'G59 V504 F130', 'G59 V505 F2', 'G59 V507 F29',
-      'G59 V600 F127', 'G59 V601 F0.3', 'G59 V602 F200', 'G59 V603 F2.8', 'G59 V604 F200', 'G43 X1.81', 'F4035']) {
+      'G59 V600 F127', 'G59 V601 F0.3', 'G59 V602 F200', 'G59 V603 F2.8', 'G59 V604 F200', 'G43 X1.8100', 'F4035.0000']) {
       assert.ok(lines.includes(expected), expected)
     }
     assert.ok(!lines.includes('G59 V506 F1'))
