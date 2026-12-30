@@ -26,6 +26,7 @@ export type {
   // Stock sheet types
   StockSheet,
   SheetExclusion,
+  Point2D,
   StockItem,
 
   // True-shape nesting request/result types

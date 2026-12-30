@@ -82,9 +82,22 @@ async function build() {
     logLevel: 'info',
   })
 
+  // CommonJS hosts (Jest among them) cannot load the ESM bundle.
+  await esbuild.build({
+    entryPoints: ['src/index.ts'],
+    outfile: 'lib/node.cjs',
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    target: 'node22',
+    sourcemap: true,
+    external: ['rxjs', 'zod', 'three'],
+    logLevel: 'info',
+  })
+
   await copyFile('src/nest/clipper-core.cjs', 'lib/nest/clipper-core.cjs')
 
-  console.log('✓ Build completed successfully (ESM only)')
+  console.log('✓ Build completed successfully')
 }
 
 try {
