@@ -1,4 +1,5 @@
 import { extractContours } from './extract'
+import { joinPaths } from './joinPaths'
 import { resolveUnit } from './units'
 import { closeGap, hasSelfIntersection, normalizeOrientation } from './repair'
 import { simplify } from './simplify'
@@ -123,7 +124,9 @@ async function runPrepareParts(
   const { tolerance, cutWidthAllowance } = options
   const candidates: Candidate[] = []
 
-  for (const contour of extractContours(dxf, issues)) {
+  const extracted = extractContours(dxf, issues)
+
+  for (const contour of options.joinOpenPaths ? joinPaths(extracted, tolerance) : extracted) {
     throwIfAborted(signal)
     const repairs: Repair[] = []
     const warnings: Warning[] = []
@@ -135,6 +138,7 @@ async function runPrepareParts(
           code: 'OPEN_BOUNDARY',
           severity: 'rejection',
           source: contour.source,
+          bbox: bboxOf(ring),
           detail: `${contour.source.entityType} is an open primitive`,
         })
         continue
@@ -154,6 +158,7 @@ async function runPrepareParts(
           code: tooLarge ? 'GAP_TOO_LARGE' : 'OPEN_BOUNDARY',
           severity: 'rejection',
           source: contour.source,
+          bbox: bboxOf(ring),
           detail: tooLarge ? `gap ${result.gap} exceeds tolerance` : 'contour is not closed',
         })
         continue
@@ -178,6 +183,7 @@ async function runPrepareParts(
         code: 'SELF_INTERSECTION',
         severity: 'rejection',
         source: contour.source,
+        bbox: bboxOf(ring),
         detail: 'contour self-intersects',
       })
       continue
@@ -187,6 +193,7 @@ async function runPrepareParts(
         code: 'ZERO_AREA',
         severity: 'rejection',
         source: contour.source,
+        bbox: bboxOf(ring),
         detail: 'zero usable area',
       })
       continue

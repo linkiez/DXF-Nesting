@@ -58,11 +58,12 @@ function validate(plan: CutPlan, context: PostProcessingContext): readonly Valid
   return validateDialect(PROCESSOR_ID, plan, profile, (configuration) => {
     const params = paramsOf(configuration)
     const split = splitContours(plan)
-    const kerf = split.contours.flatMap((contour) => emitHyperthermContour(contour, {
+    const kerf = split.contours.flatMap((contour, index) => emitHyperthermContour(contour, {
       writer: new GcodeWriter(),
       mapPoint: (p) => p,
       settings: settingsOf(profile),
       dialect: { highDefinitionKey: params?.highDefinitionKey ?? '' },
+      isFirst: index === 0,
     }))
     return [...contourIssues(split), ...kerf, ...settingIssues(profile, params)]
   })
@@ -95,7 +96,8 @@ function emit(plan: CutPlan, context: PostProcessingContext): string {
   const writer = new GcodeWriter({ precision: configuration.decimals.value, trailingZeros: configuration.trailingZeros.value })
   for (const line of headerLines(profile, configuration, params)) writer.line(line)
   const dialect = { highDefinitionKey: params.highDefinitionKey }
-  for (const contour of splitContours(plan).contours) emitHyperthermContour(contour, { writer, mapPoint, settings: settingsOf(profile), dialect })
+  splitContours(plan).contours.forEach((contour, index) =>
+    emitHyperthermContour(contour, { writer, mapPoint, settings: settingsOf(profile), dialect, isFirst: index === 0 }))
   for (const line of hyperthermEnding()) writer.line(line)
   return writer.toString()
 }

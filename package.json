@@ -1,6 +1,6 @@
 {
   "name": "@linkiez/dxf-nesting",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "2D nesting, cut path planning, post-processing and review for DXF parts",
   "type": "module",
   "main": "./lib/index.js",
@@ -8,6 +8,10 @@
   "exports": {
     ".": {
       "types": "./lib/index.d.ts",
+      "node": {
+        "require": "./lib/node.cjs",
+        "default": "./lib/node.js"
+      },
       "import": "./lib/index.js",
       "default": "./lib/index.js"
     },
@@ -41,7 +45,7 @@
     "type-check": "tsc --noEmit",
     "dist": "esbuild src/index.ts --bundle --platform=browser --format=iife --global-name=dxf --outfile=dist/dxf.js && esbuild src/nesting/review/three/index.ts --bundle --platform=browser --format=iife --global-name=dxfReviewThree --external:three --outfile=dist/dxf-review-three.js",
     "lint": "eslint src",
-    "quality:gate": "npx --yes fallow@latest audit --ci --dead-code-baseline fallow-baselines/dead-code.json --health-baseline fallow-baselines/health.json --dupes-baseline fallow-baselines/dupes.json",
+    "quality:gate": "npx --yes fallow@3.59.1 audit --ci --dead-code-baseline fallow-baselines/dead-code.json --health-baseline fallow-baselines/health.json --dupes-baseline fallow-baselines/dupes.json",
     "clean": "rimraf dist/ lib/",
     "prepublishOnly": "npm run lint && npm run type-check && npm run test && npm run clean && npm run build && npm run dist",
     "prettier": "prettier --write .",

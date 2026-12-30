@@ -64,6 +64,8 @@ export interface PreparationIssue {
   severity: 'rejection' | 'warning'
   source: SourceRef
   depth?: number
+  /** Place of the geometry that was refused, when it could be read. */
+  bbox?: BBox
   detail: string
 }
 
@@ -73,6 +75,8 @@ export interface PrepareOptions {
   cutWidthAllowance: number
   minArea?: number
   minFeatureSize?: number
+  /** Joins loose lines, arcs and open polylines whose ends meet within `tolerance`; by default each one is refused as open. */
+  joinOpenPaths?: boolean
   signal?: AbortSignal
 }
 

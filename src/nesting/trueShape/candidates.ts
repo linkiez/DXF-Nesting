@@ -11,9 +11,12 @@
  * algorithm, and it reuses `computeBoundingBox` and the shared `EPSILON`.
  */
 
-import type { NestableShape, Point2D } from '../types'
+import type { NestableShape, Point2D, SheetExclusion } from '../types'
 import { computeBoundingBox } from '../polygonUtils'
 import { EPSILON } from '../config'
+
+/** Distance that keeps an anchored part from touching an exclusion. */
+const EXCLUSION_GAP = 0.001
 
 /** Sorted, de-duplicated ascending anchor list. */
 function uniqueSorted(values: number[]): number[] {
@@ -35,6 +38,7 @@ export function candidateAnchors(
   edgeClearance: number,
   partToPartClearance: number,
   holes: NestableShape[] = [],
+  exclusions: readonly SheetExclusion[] = [],
 ): { xs: number[]; ys: number[] } {
   const xs = [edgeClearance]
   const ys = [edgeClearance]
@@ -42,6 +46,12 @@ export function candidateAnchors(
   for (const hole of holes) {
     xs.push(hole.bbox.minX + edgeClearance)
     ys.push(hole.bbox.minY + edgeClearance)
+  }
+
+  for (const { outline } of exclusions) {
+    const bbox = computeBoundingBox(outline)
+    xs.push(bbox.maxX + EXCLUSION_GAP)
+    ys.push(bbox.maxY + EXCLUSION_GAP)
   }
 
   for (const vertices of placed) {
@@ -61,12 +71,14 @@ export function candidatePositions(
   edgeClearance: number,
   partToPartClearance: number,
   holes: NestableShape[] = [],
+  exclusions: readonly SheetExclusion[] = [],
 ): Point2D[] {
   const { xs, ys } = candidateAnchors(
     placed,
     edgeClearance,
     partToPartClearance,
     holes,
+    exclusions,
   )
   const positions: Point2D[] = []
   for (const y of ys) {

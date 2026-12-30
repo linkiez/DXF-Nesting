@@ -36,4 +36,4 @@ const talvi = getMachineConfiguration('talvi-6000w')
 
 ## Dependências e integrações
 
-`./builtInConfigurations`.
+`../drivers/registry`.

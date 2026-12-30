@@ -27,10 +27,18 @@ export interface LeadSpec {
   type: 'none' | 'straight' | 'arc'
   /** Lead length in the layout's unitless geometry convention. */
   length: number
-  /** Lead direction in degrees. */
+  /**
+   * Degrees. With `automatic` placement: angle with the cut for a straight lead, sweep for an arc lead. Otherwise the
+   * absolute direction on the sheet.
+   */
   angle: number
-  /** Whether the lead is placed inside or outside the contour. */
+  /** `automatic` puts the lead in the scrap: inside a hole and outside a part. */
   placement: 'inside' | 'outside' | 'automatic'
+  /**
+   * Shortens an `automatic` lead that fits nowhere on the contour, or that would pass the middle of a hole and pierce
+   * close to its opposite side, with a `LEAD_SHORTENED` warning.
+   */
+  shorten?: boolean
 }
 
 /** Pierce-point and small-hole process rules. */
@@ -53,6 +61,11 @@ export interface TabSpec {
   count?: number
   /** Optional minimum distance between tabs. */
   minimumSpacing?: number
+  /**
+   * `marker` (default) adds `tab` actions for a post-processor that knows them; `gap` leaves the tab uncut, splitting the
+   * contour into pieces with their own pierce, which every machine can run.
+   */
+  style?: 'marker' | 'gap'
 }
 
 /** Overcut closure-extension rules. */
@@ -73,6 +86,8 @@ export interface ClearanceRules {
   keptMaterial: number
   /** Optional minimum distance from the sheet edge. */
   sheetEdge?: number
+  /** What to do when a rapid crosses a part that is not cut yet. Default `reject`. */
+  rapidPolicy?: 'reject' | 'warn'
 }
 
 /** Common-line cutting opt-in and tolerance rules. */
@@ -107,6 +122,20 @@ export interface CutProcessProfile {
   clearance: ClearanceRules
   /** Common-line cutting rules. */
   commonLine: CommonLineOptions
+  /** Turn runs of short segments into arcs within this distance; absent keeps the segments. */
+  arcTolerance?: number
+}
+
+/** Rules of one contour that replace those of the profile. */
+export interface ContourOverride {
+  lead?: LeadSpec
+  /** Start of the cut along the contour, from 0 to 1. */
+  startRatio?: number
+  tabs?: TabSpec
+  /** Position in the cutting sequence; holes still go before their outer contour. */
+  order?: number
+  /** Process values that the machine reads per contour, such as the quality; copied to every pierce of the contour. */
+  metadata?: CutActionMetadata
 }
 
 /** A contour associated with a placed nesting shape. */
@@ -135,6 +164,8 @@ export interface CutLayout {
   contours: readonly CutContour[]
   /** Optional deterministic origin for the first rapid move. */
   startPoint?: Point2D
+  /** Rules per contour identifier. */
+  overrides?: Readonly<Record<string, ContourOverride>>
 }
 
 /** Machine-independent action marker emitted by a cut plan. */
@@ -213,6 +244,7 @@ export type CutPathProblemCode =
   | 'OUT_OF_BOUNDS'
   | 'RAPID_OVER_PART'
   | 'LEAD_CROSSES_GEOMETRY'
+  | 'LEAD_SHORTENED'
   | 'TAB_TOO_WIDE'
   | 'COMMON_LINE_REJECTED'
   | 'ENTRY_INVALID'
@@ -234,6 +266,8 @@ export interface CutPathProblem {
   partId?: string
   /** Related contour, when available. */
   contourId?: string
+  /** Length used in place of the one asked, in `LEAD_SHORTENED`. */
+  leadLength?: number
   /** Index of the rejected action, when available. */
   actionIndex?: number
 }

@@ -180,7 +180,8 @@ export function contourClearance(
   return minimum
 }
 
-function segmentsIntersect(
+/** Return true when two segments touch or cross, within an optional clearance. */
+export function segmentsIntersect(
   firstStart: Point2D,
   firstEnd: Point2D,
   secondStart: Point2D,

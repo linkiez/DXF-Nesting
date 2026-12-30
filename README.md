@@ -34,10 +34,11 @@ yarn playwright test
 `fallow-baselines/` records the findings inherited from DXF-Renewed, so the pre-commit gate blocks
 only new ones. Delete an entry's baseline once the corresponding debt is paid.
 
-## Before the first release
+## Releases
 
-Configure npm publishing for this package and add the `push` trigger back to
-`.github/workflows/release.yml`.
+The package is published to GitHub Packages. Set the version in `package.json`, push the tag
+`v<version>` of `main` and run the "Publish to GitHub Packages" workflow with that tag.
+Publishing to npmjs is not configured; it would go through `.github/workflows/release.yml`.
 
 ## Documentation
 

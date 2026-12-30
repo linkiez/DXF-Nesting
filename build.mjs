@@ -68,9 +68,36 @@ async function build() {
     logLevel: 'info',
   })
 
+  // Node needs explicit file extensions in ESM and `@linkiez/dxf-renew` ships none, so Node gets one bundled file.
+  await esbuild.build({
+    entryPoints: ['src/index.ts'],
+    outfile: 'lib/node.js',
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    target: 'node22',
+    sourcemap: true,
+    external: ['rxjs', 'zod', 'three'],
+    banner: { js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);" },
+    logLevel: 'info',
+  })
+
+  // CommonJS hosts (Jest among them) cannot load the ESM bundle.
+  await esbuild.build({
+    entryPoints: ['src/index.ts'],
+    outfile: 'lib/node.cjs',
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    target: 'node22',
+    sourcemap: true,
+    external: ['rxjs', 'zod', 'three'],
+    logLevel: 'info',
+  })
+
   await copyFile('src/nest/clipper-core.cjs', 'lib/nest/clipper-core.cjs')
 
-  console.log('✓ Build completed successfully (ESM only)')
+  console.log('✓ Build completed successfully')
 }
 
 try {

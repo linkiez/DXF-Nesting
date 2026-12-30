@@ -7,6 +7,7 @@
  */
 
 import type { Point2D, StockSheet } from '../types'
+import { satCollision } from '../collision'
 import { EPSILON } from '../config'
 
 /** Distance from a point to the segment ab. */
@@ -85,7 +86,7 @@ export function isInsideOuterBoundary(
 
 /**
  * FR-001 containment: inside the outer boundary and clear of every hole contour by at least
- * `edgeClearance`. A part may sit inside a hole as long as both hold.
+ * `edgeClearance`. A part may sit inside a hole as long as both hold, and may never touch an exclusion.
  */
 export function isWithinBounds(
   vertices: Point2D[],
@@ -102,5 +103,5 @@ export function isWithinBounds(
     }
   }
 
-  return true
+  return !(stock.exclusions ?? []).some((zone) => satCollision(vertices, zone.outline, 0))
 }

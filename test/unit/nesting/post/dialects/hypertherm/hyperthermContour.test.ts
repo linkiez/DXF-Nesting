@@ -7,9 +7,9 @@ import { referencePlan } from '../../reference-plan'
 const identity = (p: { x: number; y: number }) => p
 const dialect = { highDefinitionKey: 'highDefinition' }
 const KERF = { kerf: 1.81 }
-const run = (index: number, settings: Record<string, boolean | number | string>, plan = referencePlan({ metadata: { kerfSide: 'left' } })) => {
+const run = (index: number, settings: Record<string, boolean | number | string>, plan = referencePlan({ metadata: { kerfSide: 'left' } }), isFirst = false) => {
   const writer = new GcodeWriter({ precision: 3 })
-  const issues = emitHyperthermContour(splitContours(plan).contours[index], { writer, mapPoint: identity, settings, dialect })
+  const issues = emitHyperthermContour(splitContours(plan).contours[index], { writer, mapPoint: identity, settings, dialect, isFirst })
   return { lines: writer.toString().trimEnd().split('\n'), issues }
 }
 
@@ -27,7 +27,30 @@ describe('emitHyperthermContour', () => {
 
   it('freezes the height control on the lead-in when m50n is set', () => {
     const { lines } = run(1, { ...KERF, m50n: true })
-    assert.deepEqual(lines.slice(1, 8), ['G43 X1.81', 'G41', 'M07', 'M50N', 'G01 X300 Y50', 'M51', 'G01 X480 Y50'])
+    assert.deepEqual(lines.slice(1, 8), ['G43 X1.81', 'G41', 'M07', 'M50 N', 'G01 X300 Y50', 'M51', 'G01 X480 Y50'])
+  })
+
+  it('senses the height at the first pierce of the process', () => {
+    assert.ok(run(1, KERF, undefined, true).lines.includes('M07 HS'))
+    assert.ok(run(1, KERF).lines.includes('M07'))
+  })
+
+  it('freezes the height on every lead-out, with the early stop when it is set', () => {
+    const source = referencePlan({ metadata: { kerfSide: 'left' } })
+    const last = source.actions.findLastIndex((a) => a.kind === 'cut')
+    const leadOut = { ...source.actions[last], kind: 'lead-out' as const, points: [{ x: 300, y: 1300 }, { x: 290, y: 1290 }], curve: undefined }
+    const plan = { ...source, actions: source.actions.toSpliced(last + 1, 0, leadOut) }
+    const { lines } = run(3, KERF, plan)
+    assert.equal(lines.filter((l) => l === 'M50').length, 1)
+    assert.deepEqual(lines.slice(-4), ['M50', 'G01 X290 Y1290', 'M08', 'G40'])
+    assert.ok(run(3, { ...KERF, earlyStop: 0.35 }, plan).lines.includes('M50H0.35'))
+  })
+
+  it('never turns the height control on in a high-definition contour', () => {
+    const plan = referencePlan({ metadata: { kerfSide: 'left', highDefinition: true } })
+    const { lines } = run(1, KERF, plan)
+    assert.ok(lines.includes('M50 N'))
+    assert.ok(!lines.includes('M51'))
   })
 
   it('writes the feed word once per change in each contour, with the lead-in feed first', () => {

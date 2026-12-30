@@ -4,3 +4,7 @@
 including verified common-line actions, and returns one complete plan per sheet with aggregated
 travel metrics and structured geometric or process problems. Structural contract violations throw;
 expected validation failures remain in `CutPlanResult`.
+
+The pierce is always at the free end of the lead-in and the rapid goes to it. With `automatic` placement the leads stay in the
+scrap; when they do not fit at the first vertex, the middles of the longest sides are tried, unless `startRatio` fixes the start.
+`clearance.rapidPolicy: 'warn'` turns `RAPID_OVER_PART` into a warning, for machines that lift the head.

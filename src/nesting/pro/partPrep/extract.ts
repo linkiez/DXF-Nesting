@@ -15,6 +15,8 @@ type Polyline = Parameters<typeof applyTransforms>[0]
 type Transforms = Parameters<typeof applyTransforms>[1]
 
 const EPS = 1e-9
+/** Windows of the paper layout: they show the drawing and are not part of it. */
+const LAYOUT_TYPES = new Set(['VIEWPORT'])
 const CLOSED_TYPES = new Set(['CIRCLE', 'SOLID', 'TRACE'])
 
 function samePoint(a: number[], b: number[]): boolean {
@@ -65,6 +67,7 @@ export function extractContours(
 
   denormalise(toParseResult(input)).forEach((entity, index) => {
     const source = sourceOf(entity, index)
+    if (LAYOUT_TYPES.has(source.entityType)) return
     let polyline: Polyline
     try {
       const raw = entityToPolyline(entity as Parameters<typeof entityToPolyline>[0])

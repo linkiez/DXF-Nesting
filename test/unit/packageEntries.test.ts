@@ -2,15 +2,19 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect } from 'expect'
 
+/** A path, or paths by condition, at any depth. */
+type Target = string | { [condition: string]: Target }
+
 interface Manifest {
   main: string
   types: string
   files: string[]
-  exports: Record<string, Record<string, string>>
+  exports: Record<string, Target>
 }
 
 const manifest = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as Manifest
-const entries = [manifest.main, manifest.types, ...Object.values(manifest.exports).flatMap((target) => Object.values(target))]
+const listPaths = (target: Target): string[] => (typeof target === 'string' ? [target] : Object.values(target).flatMap(listPaths))
+const entries = [manifest.main, manifest.types, ...Object.values(manifest.exports).flatMap(listPaths)]
 
 describe('package entries', () => {
   it('declares only paths inside the published folders', () => {

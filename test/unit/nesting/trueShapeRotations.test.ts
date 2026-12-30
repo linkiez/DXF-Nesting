@@ -20,6 +20,17 @@ describe('trueShape/rotations', () => {
     expect(effectiveRotations(part(), [0, 45])).toEqual([0, 45])
   })
 
+  it('prefers the angles of the part to the ones of the request', async () => {
+    expect(effectiveRotations(part({ allowedRotations: [90] }), [0, 45])).toEqual([90])
+    expect(
+      effectiveRotations(part({ allowedRotations: [0, 90], grainLocked: true, grainAngle: 90 }), [0]),
+    ).toEqual([90])
+  })
+
+  it('uses the angles of the request when the list of the part is empty', async () => {
+    expect(effectiveRotations(part({ allowedRotations: [] }), [0, 45])).toEqual([0, 45])
+  })
+
   it('defaults to the documented rotation list', async () => {
     expect(resolveAllowedRotations(undefined)).toEqual([
       ...DEFAULT_ALLOWED_ROTATIONS,

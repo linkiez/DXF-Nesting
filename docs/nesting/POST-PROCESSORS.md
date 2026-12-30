@@ -259,6 +259,7 @@ largest cut-time saving available for laser.
 | `MISSING_PIERCE` | error | `cut` action without preceding `pierce` on a new contour |
 | `RAPID_OVER_PART` | warning | rapid passes over kept material |
 | `LEAD_CROSSES_GEOMETRY` | error | lead intersects a contour or tab |
+| `LEAD_SHORTENED` | warning | lead with `shorten` did not fit and a shorter one was used (`leadLength`) |
 | `TAB_TOO_WIDE` | error | tab width > host segment length |
 | `THC_ON_RAPID` | error | THC enabled during `rapid` |
 | `ARC_UNSUPPORTED` | warning | arc emitted for a machine that linearises |
