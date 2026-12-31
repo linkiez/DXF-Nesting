@@ -5,6 +5,7 @@ Módulo `separation.ts` da feature 002-true-shape-nesting.
 
 ## Responsabilidades
 - Separação (FR-002): `partToPartClearance` entre quaisquer duas instâncias colocadas, inclusive dentro de um furo.
+- A distância é medida entre os contornos reais (`ringRelation`), não entre as envoltórias convexas: uma peça pode ocupar a reentrância de outra.
 
 ## Entradas / Saídas
 - Entradas: parâmetros tipados das funções exportadas em `separation.ts`.
@@ -22,4 +23,4 @@ Módulo `separation.ts` da feature 002-true-shape-nesting.
 Cobertura em `test/unit/nesting/trueShape*.test.ts` e `test/integration/nesting/trueShapePipeline.test.ts`.
 
 ## Dependências
-- `src/nesting/types.ts`, `src/nesting/polygonUtils.ts`, `src/nesting/collision.ts`, `src/nesting/config.ts`.
+- `src/nesting/types.ts`, `src/nesting/polygonUtils.ts`, `src/nesting/sheet/ringRelation.ts`, `src/nesting/config.ts`.

@@ -16,10 +16,8 @@ import type {
   SortStrategy,
   StockItem,
 } from '../types'
-import { computeBoundingBox, rotatePolygon, translatePolygon } from '../polygonUtils'
-import { isWithinBounds } from './bounds'
-import { isSeparatedFromAll } from './separation'
-import { candidatePositions } from './candidates'
+import { computeBoundingBox } from '../polygonUtils'
+import { FIT_POLICIES, fitVariants, SheetFit, type FitPolicy } from './fit'
 import { DEFAULT_OBJECTIVE_WEIGHTS, EPSILON } from '../config'
 import { scoreLayout, type LayoutMetrics } from '../optimization/objective'
 
@@ -57,6 +55,11 @@ export interface Arrangement {
   placedArea: number
   consumedArea: number
   travelLength: number
+  /**
+   * How much of the stock used was reached, as the sum over the items of the fraction of the
+   * longer side the parts extend to. Smaller leaves a larger remnant in one piece.
+   */
+  extent: number
 }
 
 /**
@@ -131,24 +134,19 @@ function orderStock(stock: StockItem[], order: (typeof STOCK_ORDERS)[number]): S
   return sorted
 }
 
-/** Transform an instance so its bounding-box minimum lands on (x, y). */
-function placeAt(
-  shape: NestableShape,
-  rotation: number,
-  x: number,
-  y: number,
-): Point2D[] {
-  const rotated = rotatePolygon(shape.vertices, shape.centroid, rotation)
-  const bbox = computeBoundingBox(rotated)
-  return translatePolygon(rotated, x - bbox.minX, y - bbox.minY)
+/** One full pass is identified by the order of the parts, of the stock and by the fit policy. */
+interface PassPlan {
+  instances: Instance[]
+  stock: StockItem[]
+  policy: FitPolicy
 }
 
 /**
- * One deterministic pass: place every instance on the first stock item that accepts it.
+ * One deterministic pass: every instance goes to the first stock item that accepts it, at the
+ * best resting place the policy finds there.
  */
 function runArrangement(
-  instances: Instance[],
-  stock: StockItem[],
+  { instances, stock, policy }: PassPlan,
   edgeClearance: number,
   partToPartClearance: number,
   budget: SearchBudget,
@@ -156,79 +154,62 @@ function runArrangement(
 ): Arrangement {
   const placements: Placement[] = []
   const placedVertices = new Map<string, Point2D[]>()
-  const perStock = new Map<string, Point2D[][]>()
+  const sheets = new Map<string, SheetFit>()
+  // Parts only pile up, so a shape with no place on an item has none there for its other copies.
+  const full = new Map<string, Set<string>>()
   let placedArea = 0
   let travelLength = 0
 
-  for (const item of stock) perStock.set(item.id, [])
-  for (const placement of fixed) {
-    if (placement.sheetId && placement.transformedVertices) perStock.get(placement.sheetId)?.push(placement.transformedVertices)
+  for (const item of stock) {
+    const kept = fixed.flatMap((placement) =>
+      placement.sheetId === item.id && placement.transformedVertices ? [placement.transformedVertices] : [],
+    )
+    sheets.set(item.id, new SheetFit(item, edgeClearance, partToPartClearance, kept))
+    full.set(item.id, new Set())
   }
-
-  for (const instance of instances) {
-    let placed = false
-
-    for (const item of stock) {
-      if (placed) break
-      const already = perStock.get(item.id) ?? []
-
-      for (const rotation of instance.rotations) {
-        if (placed) break
-
-        for (const position of candidatePositions(
-          already,
-          edgeClearance,
-          partToPartClearance,
-          item.holes,
-          item.exclusions,
-        )) {
-          if (!budget.tick()) {
-            return {
-              placements,
-              placedVertices,
-              placedArea,
-              consumedArea: consumedAreaOf(placements, stock),
-              travelLength,
-            }
-          }
-
-          const vertices = placeAt(instance.shape, rotation, position.x, position.y)
-
-          if (!isWithinBounds(vertices, item, edgeClearance)) continue
-          if (
-            !isSeparatedFromAll(vertices, already, partToPartClearance)
-          ) {
-            continue
-          }
-
-          placements.push({
-            shapeId: instance.shape.id,
-            sheetId: item.id,
-            instanceIndex: instance.instanceIndex,
-            x: position.x,
-            y: position.y,
-            rotation,
-            bbox: computeBoundingBox(vertices),
-            transformedVertices: vertices,
-          })
-          already.push(vertices)
-          placedVertices.set(`${instance.shape.id}#${instance.instanceIndex}`, vertices)
-          placedArea += Math.abs(instance.shape.area)
-          travelLength += Math.abs(instance.shape.perimeter)
-          placed = true
-          break
-        }
-      }
-    }
-  }
-
-  return {
+  const finish = (): Arrangement => ({
     placements,
     placedVertices,
     placedArea,
     consumedArea: consumedAreaOf(placements, stock),
     travelLength,
+    extent: stock.reduce((sum, item) => sum + (sheets.get(item.id)?.extent ?? 0), 0),
+  })
+
+  for (const instance of instances) {
+    const variants = fitVariants(instance.shape, instance.rotations)
+    const tried = `${instance.shape.id}|${instance.rotations.join(',')}`
+
+    for (const item of stock) {
+      const refused = full.get(item.id) as Set<string>
+      if (refused.has(tried)) continue
+      const sheet: SheetFit | undefined = sheets.get(item.id)
+      if (!sheet) continue
+      const found = sheet.find(variants, policy, budget)
+      if (!found) {
+        if (budget.exhausted) return finish()
+        refused.add(tried)
+        continue
+      }
+      sheet.place(found)
+      placements.push({
+        shapeId: instance.shape.id,
+        sheetId: item.id,
+        instanceIndex: instance.instanceIndex,
+        x: found.x,
+        y: found.y,
+        rotation: found.variant.rotation,
+        bbox: computeBoundingBox(found.vertices),
+        transformedVertices: found.vertices,
+      })
+      placedVertices.set(`${instance.shape.id}#${instance.instanceIndex}`, found.vertices)
+      placedArea += Math.abs(instance.shape.area)
+      travelLength += Math.abs(instance.shape.perimeter)
+      break
+    }
   }
+
+  return finish()
 }
 
 /**
@@ -247,6 +228,7 @@ function emptyArrangement(): Arrangement {
     placedArea: 0,
     consumedArea: 0,
     travelLength: 0,
+    extent: 0,
   }
 }
 
@@ -263,23 +245,20 @@ function buildInstances(
   return instances
 }
 
+/** What the `better` rule compares of an arrangement, besides its score. */
+type Standing = Pick<Arrangement, 'placedArea' | 'consumedArea' | 'extent'>
+
 /**
  * The single `better` rule shared by the synchronous and asynchronous searches: a higher score
- * wins; within `EPSILON` the larger placed area wins, then the smaller consumed area. Stable and
- * independent of candidate identity.
+ * wins; within `EPSILON` the larger placed area wins, then the smaller consumed area, then the
+ * arrangement that reaches less far into the stock. Stable and independent of candidate identity.
  */
-function isBetter(
-  score: number,
-  placedArea: number,
-  consumedArea: number,
-  best: { score: number; placedArea: number; consumedArea: number },
-): boolean {
-  return (
-    score > best.score + EPSILON ||
-    (Math.abs(score - best.score) <= EPSILON &&
-      (placedArea > best.placedArea ||
-        (placedArea === best.placedArea && consumedArea < best.consumedArea)))
-  )
+function isBetter(score: number, next: Standing, best: Standing & { score: number }): boolean {
+  if (score > best.score + EPSILON) return true
+  if (Math.abs(score - best.score) > EPSILON) return false
+  if (next.placedArea !== best.placedArea) return next.placedArea > best.placedArea
+  if (next.consumedArea !== best.consumedArea) return next.consumedArea < best.consumedArea
+  return next.extent < best.extent - EPSILON
 }
 
 /** Applies `isBetter` in enumeration order and returns the winning arrangement. */
@@ -288,15 +267,12 @@ function pickBest(
   scores: number[],
 ): Arrangement {
   let best = emptyArrangement()
-  const bestState = { score: -1, placedArea: -1, consumedArea: Infinity }
+  let bestState = { score: -1, placedArea: -1, consumedArea: Infinity, extent: Infinity }
 
-  candidates.forEach((candidate, index) => {
+  candidates.forEach(({ arrangement }, index) => {
     const score = scores[index] ?? -1
-    const { arrangement } = candidate
-    if (isBetter(score, arrangement.placedArea, arrangement.consumedArea, bestState)) {
-      bestState.score = score
-      bestState.placedArea = arrangement.placedArea
-      bestState.consumedArea = arrangement.consumedArea
+    if (isBetter(score, arrangement, bestState)) {
+      bestState = { score, ...arrangement }
       best = arrangement
     }
   })
@@ -305,8 +281,9 @@ function pickBest(
 }
 
 /**
- * Enumerates the strategy × stock-order candidate arrangements under the deterministic budget.
- * The budget (a count of candidate evaluations) is the only bound; wall-clock time is never a term.
+ * Enumerates the strategy × stock-order × fit-policy candidate arrangements under the
+ * deterministic budget. The budget (a count of rows tried) is the only bound; wall-clock time is
+ * never a term. Stock orders and part orders that come out the same are tried once.
  */
 function enumerateCandidates(
   instances: Instance[],
@@ -318,20 +295,32 @@ function enumerateCandidates(
   fixed: readonly Placement[],
 ): Array<{ arrangement: Arrangement; metrics: LayoutMetrics }> {
   const candidates: Array<{ arrangement: Arrangement; metrics: LayoutMetrics }> = []
+  const orders = new Map<string, StockItem[]>()
+  for (const stockOrder of STOCK_ORDERS) {
+    const ordered = orderStock(stock, stockOrder)
+    const key = ordered.map((item) => item.id).join('\u0000')
+    if (!orders.has(key)) orders.set(key, ordered)
+  }
 
+  const sequences = new Set<string>()
   for (const strategy of strategies) {
-    for (const stockOrder of STOCK_ORDERS) {
-      if (budget.exhausted) break
-      const orderedStock = orderStock(stock, stockOrder)
-      const arrangement = runArrangement(
-        sortInstances(instances, strategy),
-        orderedStock,
-        edgeClearance,
-        partToPartClearance,
-        budget,
-        fixed,
-      )
-      candidates.push({ arrangement, metrics: arrangementMetrics(arrangement, orderedStock) })
+    const sorted = sortInstances(instances, strategy)
+    // Two strategies that put the parts in the same order would only repeat the same passes.
+    const sequence = sorted.map(({ shape, instanceIndex }) => `${shape.id}#${instanceIndex}`).join('\u0000')
+    if (sequences.has(sequence)) continue
+    sequences.add(sequence)
+    for (const orderedStock of orders.values()) {
+      for (const policy of FIT_POLICIES) {
+        if (budget.exhausted) return candidates
+        const arrangement = runArrangement(
+          { instances: sorted, stock: orderedStock, policy },
+          edgeClearance,
+          partToPartClearance,
+          budget,
+          fixed,
+        )
+        candidates.push({ arrangement, metrics: arrangementMetrics(arrangement, orderedStock) })
+      }
     }
   }
 

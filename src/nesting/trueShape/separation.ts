@@ -3,14 +3,26 @@
  *
  * Pairwise separation predicate (FR-002): no two placed instances may overlap, and their
  * boundaries must stay at least `partToPartClearance` apart. Bounding boxes are the broad
- * phase; SAT plus contour distance are the precise test.
+ * phase; the precise test is `ringRelation`, on the real outlines and not on their convex hulls,
+ * so a part may sit in the recess of another. It is the same rule `checkSheet` applies.
  */
 
-import type { Point2D } from '../types'
+import type { BoundingBox, Point2D } from '../types'
 import { EPSILON } from '../config'
-import { satCollision, bboxesOverlapWithMargin } from '../collision'
-import { computeBoundingBox } from '../polygonUtils'
-import { polygonDistance } from './bounds'
+import { bboxesOverlapWithMargin } from '../collision'
+import { computeBoundingBox, ensureClosed } from '../polygonUtils'
+import { ringRelation } from '../sheet/ringRelation'
+
+function separatedBoxed(
+  a: Point2D[],
+  bboxA: BoundingBox,
+  b: Point2D[],
+  clearance: number,
+): boolean {
+  if (!bboxesOverlapWithMargin(bboxA, computeBoundingBox(b), clearance)) return true
+  const { overlaps, distance } = ringRelation(ensureClosed(a), ensureClosed(b), clearance)
+  return !overlaps && distance >= clearance - EPSILON
+}
 
 /** True when two instances respect `clearance` — no overlap and no closer than the clearance. */
 export function isSeparated(
@@ -18,13 +30,7 @@ export function isSeparated(
   b: Point2D[],
   clearance: number,
 ): boolean {
-  const bboxA = computeBoundingBox(a)
-  const bboxB = computeBoundingBox(b)
-
-  if (!bboxesOverlapWithMargin(bboxA, bboxB, clearance)) return true
-  if (satCollision(a, b, 0)) return false
-
-  return polygonDistance(a, b) >= clearance - EPSILON
+  return separatedBoxed(a, computeBoundingBox(a), b, clearance)
 }
 
 /** True when `candidate` respects `clearance` against every already-placed instance. */
@@ -33,8 +39,9 @@ export function isSeparatedFromAll(
   placed: Point2D[][],
   clearance: number,
 ): boolean {
+  const bbox = computeBoundingBox(candidate)
   for (const other of placed) {
-    if (!isSeparated(candidate, other, clearance)) return false
+    if (!separatedBoxed(candidate, bbox, other, clearance)) return false
   }
   return true
 }
