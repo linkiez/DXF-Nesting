@@ -5,6 +5,8 @@ Módulo `search.ts` da feature 002-true-shape-nesting.
 
 ## Responsabilidades
 - Busca determinística com orçamento derivado da entrada (FR-005/FR-007) e melhor arranjo por objetivo ponderado.
+- Cada arranjo combina uma ordem das peças, uma ordem do estoque e uma política de posição (`FIT_POLICIES`); o lugar de cada peça vem de `SheetFit` (ver `fit.doc.md`).
+- No empate, vence o arranjo que ocupa menos do lado maior dos itens (`extent`).
 - Expor um scorer assíncrono opcional para propostas WebGPU, mantendo seleção e validação no CPU.
 - Rejeitar resultados de scorer com cardinalidade ou valores não finitos inválidos.
 
@@ -24,4 +26,4 @@ Módulo `search.ts` da feature 002-true-shape-nesting.
 Cobertura em `test/unit/nesting/trueShape*.test.ts` e `test/integration/nesting/trueShapePipeline.test.ts`.
 
 ## Dependências
-- `src/nesting/types.ts`, `src/nesting/polygonUtils.ts`, `src/nesting/collision.ts`, `src/nesting/config.ts`.
+- `src/nesting/types.ts`, `src/nesting/polygonUtils.ts`, `./fit`, `src/nesting/config.ts`.
