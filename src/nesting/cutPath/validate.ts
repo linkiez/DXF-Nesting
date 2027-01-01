@@ -385,3 +385,32 @@ export function validateRapidRoute(
     contourId: crossed.id,
   }
 }
+
+/** How far the start of a rapid is moved along it, so that leaving the edge of a part is not going over it. */
+const EDGE_STEP = 0.01
+
+/**
+ * Report the parts already cut and loose that a rapid goes over. They may have tipped up between the slats, so the head can
+ * hit them; a part that is not cut yet is still flat in the sheet.
+ *
+ * @param start - Where the head leaves from.
+ * @param end - Where it goes.
+ * @param loose - Outer contours already cut that nothing holds.
+ * @returns One warning for each part on the way.
+ */
+export function validateRapidOverCutParts(start: Point2D, end: Point2D, loose: readonly CutContour[]): CutPathProblem[] {
+  const length = Math.hypot(end.x - start.x, end.y - start.y)
+  if (length <= EDGE_STEP) return []
+  const from = {
+    x: start.x + ((end.x - start.x) * EDGE_STEP) / length,
+    y: start.y + ((end.y - start.y) * EDGE_STEP) / length,
+  }
+  return loose.filter((contour) => rapidCrossesContour(from, end, contour)).map((contour) => ({
+    code: 'RAPID_OVER_CUT_PART',
+    severity: 'warning',
+    message: `Route from (${start.x}, ${start.y}) to (${end.x}, ${end.y}) goes over part ${contour.partId}, already cut, which may have tipped up.`,
+    sheetId: contour.sheetId,
+    partId: contour.partId,
+    contourId: contour.id,
+  }))
+}

@@ -8,3 +8,5 @@ expected validation failures remain in `CutPlanResult`.
 The pierce is always at the free end of the lead-in and the rapid goes to it. With `automatic` placement the leads stay in the
 scrap; when they do not fit at the first vertex, the middles of the longest sides are tried, unless `startRatio` fixes the start.
 `clearance.rapidPolicy: 'warn'` turns `RAPID_OVER_PART` into a warning, for machines that lift the head.
+`RAPID_OVER_CUT_PART` is always a warning: the rapid goes over a part already cut, which may have tipped up. Parts held by gaps
+(`tabs.style: 'gap'`) are left out. Loose slugs of holes are not checked.
