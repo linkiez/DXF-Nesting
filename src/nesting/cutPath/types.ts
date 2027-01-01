@@ -243,6 +243,7 @@ export interface CutPlan {
 export type CutPathProblemCode =
   | 'OUT_OF_BOUNDS'
   | 'RAPID_OVER_PART'
+  | 'RAPID_OVER_CUT_PART'
   | 'LEAD_CROSSES_GEOMETRY'
   | 'LEAD_SHORTENED'
   | 'TAB_TOO_WIDE'

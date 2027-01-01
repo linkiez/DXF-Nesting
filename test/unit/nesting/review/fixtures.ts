@@ -121,7 +121,8 @@ export interface Fixture {
 export const smallFixture = async (): Promise<Fixture> => {
   const sheets = [stockSheet('sheet-1'), stockSheet('sheet-2')]
   const { layout, placements } = buildLayout(sheets, 2)
-  const cutPlan = withMetadata(planCutPath(layout, profile({ sequence: { strategy: 'input' } })))
+  // The head goes over a cut part in this order; the scene under test is the one of a sheet with nothing to report.
+  const cutPlan = { ...withMetadata(planCutPath(layout, profile({ sequence: { strategy: 'input' } }))), problems: [] }
   const artifact = await createNestingArtifact(request(sheets), nestResponse(sheets, placements))
   return { input: { artifact, layout, cutPlan }, artifact, layout, cutPlan }
 }

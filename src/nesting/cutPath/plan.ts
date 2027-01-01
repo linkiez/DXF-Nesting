@@ -18,6 +18,7 @@ import {
   validateCutProcessProfile,
   sharedEdge,
   validatePiercePoint,
+  validateRapidOverCutParts,
   validateRapidRoute,
 } from './validate'
 import type {
@@ -202,6 +203,7 @@ function generateActions(
   const sheets = new Map(layout.sheets.map((sheet) => [sheet.id, sheet]))
   let current = layout.startPoint ?? { x: 0, y: 0 }
   const completed = new Set<string>()
+  const loose: CutContour[] = []
   const rings = new Map(contours.map((contour) => [contour.id, transformedContour(contour)]))
   const boxes = new Map([...rings].map(([id, ring]) => [id, computeBoundingBox(ring)]))
   for (const contour of contours) {
@@ -222,6 +224,7 @@ function generateActions(
       problems.push(...[
         validatePiercePoint(piece.pierce, contour, layout, profile.pierce.clearance),
         rapidProblem && withPolicy(rapidProblem, profile),
+        ...validateRapidOverCutParts(current, piece.pierce, loose),
         boundsProblem(current, sheet, contour),
         boundsProblem(piece.pierce, sheet, contour),
       ].filter((problem) => problem !== undefined))
@@ -247,6 +250,7 @@ function generateActions(
       }
     }
     completed.add(contour.id)
+    if (contour.isOuter && pieces.length === 1) loose.push(contour)
   }
   if (profile.commonLine.enabled && profile.commonLine.candidates) {
     const contoursById = new Map(contours.map((contour) => [contour.id, contour]))

@@ -258,6 +258,7 @@ largest cut-time saving available for laser.
 | `FEED_INVALID` | error | feed ≤ 0 or > machine.maxFeed |
 | `MISSING_PIERCE` | error | `cut` action without preceding `pierce` on a new contour |
 | `RAPID_OVER_PART` | warning | rapid passes over kept material |
+| `RAPID_OVER_CUT_PART` | warning | rapid passes over a part already cut and not held by gaps |
 | `LEAD_CROSSES_GEOMETRY` | error | lead intersects a contour or tab |
 | `LEAD_SHORTENED` | warning | lead with `shorten` did not fit and a shorter one was used (`leadLength`) |
 | `TAB_TOO_WIDE` | error | tab width > host segment length |
